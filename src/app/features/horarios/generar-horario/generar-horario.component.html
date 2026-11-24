@@ -106,11 +106,11 @@
 
       <div class="metrics">
         <div class="metric" [ngClass]="getFitnessClass()">
-          <div class="metric-value">{{ resultado.fitness }}%</div>
+          <div class="metric-value">{{ aptitud }}%</div>
           <div class="metric-label">Aptitud</div>
         </div>
         <div class="metric">
-          <div class="metric-value">{{ resultado.conflictos }}</div>
+          <div class="metric-value">{{ conflictosActuales }}</div>
           <div class="metric-label">Conflictos</div>
         </div>
         <div class="metric">
@@ -176,8 +176,91 @@
         </div>
       }
 
+      <!-- ===== ✅ HU-12: AJUSTE MANUAL ===== -->
+      @if (filas.length) {
+        <div class="ajuste">
+          <div class="ajuste-cab">
+            <h4><i class="ti ti-hand-move"></i> Ajuste manual del horario
+              @if (ajustesManuales > 0) { <span class="chip-ajustes">{{ ajustesManuales }} {{ ajustesManuales === 1 ? 'ajuste' : 'ajustes' }}</span> }
+              @if (validando) { <span class="spinner oscuro"></span> }
+            </h4>
+            <p>Clic en una clase y luego en otra casilla: si está libre se mueve; si está ocupada, se intercambian.</p>
+            <div class="ajuste-tools">
+              <button class="btn btn-secondary btn-sm" (click)="deshacer()" [disabled]="ajustesManuales === 0 || guardando">
+                <i class="ti ti-arrow-back-up"></i> Deshacer
+              </button>
+              <button class="btn btn-secondary btn-sm" (click)="volverAlGenerado()" [disabled]="ajustesManuales === 0 || guardando">
+                <i class="ti ti-restore"></i> Volver al generado
+              </button>
+            </div>
+          </div>
+
+          <div class="grilla-wrap">
+            <table class="grilla">
+              <thead>
+                <tr><th>HORA</th>@for (d of diasSemana; track d.clave) { <th>{{ d.label }}</th> }</tr>
+              </thead>
+              <tbody>
+                @for (f of filas; track f.inicio) {
+                  @if (f.tipo === 'recreo') {
+                    <tr class="fila-recreo"><td class="hora"><strong>{{ f.inicio }}</strong></td>
+                      <td colspan="5">☕ RECREO ({{ f.inicio }} - {{ f.fin }})</td></tr>
+                  } @else {
+                    <tr>
+                      <td class="hora"><strong>{{ f.inicio }}</strong><small>{{ f.fin }}</small></td>
+                      @for (d of diasSemana; track d.clave) {
+                        @let i = indiceEn(d.clave, f.inicio);
+                        <td (click)="clicCelda(d.clave, f)">
+                          @if (i >= 0) {
+                            @let c = clasesEditadas[i];
+                            <div class="celda"
+                                 [class.seleccionada]="seleccion === i"
+                                 [class.cruce]="tieneCruce(d.clave, f.inicio)"
+                                 [class.ajustada]="fueAjustada(i)"
+                                 [style.background]="tieneCruce(d.clave, f.inicio) ? null : color(c.asignatura).fondo"
+                                 [style.border-left-color]="tieneCruce(d.clave, f.inicio) ? null : color(c.asignatura).borde">
+                              <strong>{{ c.asignatura }}</strong>
+                              <span>{{ c.docente }}</span>
+                              @if (tieneCruce(d.clave, f.inicio)) { <em class="tag tag-cruce">⛔ Cruce</em> }
+                              @else if (fueAjustada(i)) { <em class="tag tag-ajuste">✎ Ajuste manual</em> }
+                            </div>
+                          } @else {
+                            <div class="celda libre" [class.destino]="seleccion !== null">Libre</div>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (crucesDuros.length) {
+            <div class="alerta-cruce" role="alert">
+              <h4>⛔ {{ crucesDuros.length }} {{ crucesDuros.length === 1 ? 'cruce' : 'cruces' }} · no se puede guardar</h4>
+              <ul>
+                @for (c of crucesDuros; track $index) {
+                  <li>@if (c.dia) { <strong>{{ diaLabel(c.dia) }} {{ c.horaInicio }} - {{ c.horaFin }} · {{ c.asignatura }}</strong> — } {{ c.mensaje }}</li>
+                }
+              </ul>
+              <p>Mueva la clase a otra casilla o pulse <strong>Deshacer</strong>.</p>
+            </div>
+          } @else if (validacion) {
+            <div class="alerta-ok">✅ Sin cruces{{ ajustesManuales ? ' · ' + ajustesManuales + (ajustesManuales === 1 ? ' ajuste manual' : ' ajustes manuales') : '' }}. El siguiente curso se generará tomando en cuenta este horario.</div>
+          }
+
+          @if (avisosDistribucion.length) {
+            <div class="alerta-dist">
+              <h4>⚠️ Avisos de distribución · se puede guardar</h4>
+              <ul>@for (a of avisosDistribucion; track $index) { <li>{{ diaLabel(a.dia) }}: {{ a.mensaje }}</li> }</ul>
+            </div>
+          }
+        </div>
+      }
+
       <div class="actions">
-        <button class="btn btn-success" (click)="guardarHorario()" [disabled]="guardando">
+        <button class="btn btn-success" (click)="guardarHorario()" [disabled]="guardando || !puedeGuardar">
           @if (guardando) {
             <span class="spinner"></span> Guardando...
           } @else {
@@ -187,6 +270,9 @@
         <button class="btn btn-secondary" (click)="generarHorario()" [disabled]="guardando">
           <i class="ti ti-refresh"></i> Regenerar
         </button>
+        @if (!puedeGuardar && !validando && crucesDuros.length) {
+          <span class="nota-bloqueo">Resuelva {{ crucesDuros.length }} {{ crucesDuros.length === 1 ? 'cruce' : 'cruces' }} para guardar</span>
+        }
       </div>
     </section>
   }

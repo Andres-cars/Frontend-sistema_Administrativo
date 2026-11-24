@@ -9,6 +9,7 @@ import { HorarioService } from '../../../core/services/horario.service';
 import { CursoService } from '../../../core/services/curso.service';
 import { PeriodoService } from '../../../core/services/periodo.service'; // ✅ PERIODOS
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';// ✅ NUEVO
+import { colorAsignatura, ColorAsignatura } from '../../../core/utils/colores-asignatura'; // ✅ HU-12
 
 @Component({
   selector: 'app-generar-horario',
@@ -48,6 +49,21 @@ export class GenerarHorarioComponent implements OnInit {
 
   // ✅ HU-13: publicar / retirar
   publicandoId: number | null = null;
+
+  // ✅ HU-12: ajuste manual antes de guardar
+  clasesEditadas: any[] = [];          // copia de trabajo de resultado.clases
+  private clasesOriginales: any[] = []; // lo que devolvió el algoritmo
+  private pilaDeshacer: any[][] = [];
+  seleccion: number | null = null;     // índice de la clase seleccionada
+  ajustesManuales = 0;
+  validacion: any = null;              // respuesta de POST /horarios/validar
+  validando = false;
+  private validacionSeq = 0;           // descarta respuestas viejas
+  readonly diasSemana = [
+    { clave: 'LUNES', label: 'LUNES' }, { clave: 'MARTES', label: 'MARTES' },
+    { clave: 'MIERCOLES', label: 'MIÉRCOLES' }, { clave: 'JUEVES', label: 'JUEVES' },
+    { clave: 'VIERNES', label: 'VIERNES' }
+  ];
 
   constructor(
     private horarioService: HorarioService,
@@ -163,6 +179,7 @@ export class GenerarHorarioComponent implements OnInit {
             }
 
             this.resultado = response.data;
+            this.iniciarAjuste(); // ✅ HU-12
             this.completo = this.resultado.completo;
             this.clasesFaltantes = this.resultado.clasesFaltantes || 0;
             this.horasRequeridas = this.resultado.horasRequeridas || 0;
@@ -223,6 +240,10 @@ export class GenerarHorarioComponent implements OnInit {
   // ============================================
   guardarHorario(): void {
     if (!this.resultado || this.guardando) return;
+    if (!this.puedeGuardar) {                      // ✅ HU-12
+      this.errorMessage = 'Resuelva los cruces marcados en rojo antes de guardar.';
+      return;
+    }
 
     if (!this.nombreHorario || this.nombreHorario.trim() === '') {
       this.errorMessage = 'Debe ingresar un nombre para el horario';
@@ -236,7 +257,9 @@ export class GenerarHorarioComponent implements OnInit {
       periodoId: this.periodoId,
       jornadaId: this.jornadaId,
       nombre: this.nombreHorario,
-      clases: this.resultado.clases
+      cursoId: this.cursoId,                      // ✅ HU-12
+      clases: this.clasesParaEnviar(),            // ✅ HU-12: con los ajustes manuales
+      ajustesManuales: this.ajustesManuales       // ✅ HU-12: para el historial
     };
 
     this.horarioService.guardar(data).subscribe({
@@ -252,6 +275,7 @@ export class GenerarHorarioComponent implements OnInit {
       error: (error) => {
         this.guardando = false;
         this.errorMessage = error.error?.message || 'Error al guardar horario';
+        if (error.status === 409) this.validar(); // ✅ HU-12: muestra los cruces que encontró el servidor
         this.cdr.detectChanges();
       }
     });
@@ -336,9 +360,127 @@ export class GenerarHorarioComponent implements OnInit {
     });
   }
 
+  // =====================================================
+  // ✅ HU-12: AJUSTE MANUAL DEL HORARIO GENERADO
+  // =====================================================
+  private iniciarAjuste(): void {
+    this.clasesOriginales = (this.resultado?.clases || []).map((c: any) => ({ ...c }));
+    this.clasesEditadas = this.clasesOriginales.map(c => ({ ...c }));
+    this.pilaDeshacer = [];
+    this.seleccion = null;
+    this.ajustesManuales = 0;
+    this.validacion = null;
+    this.validar(); // detalle de cruces y avisos del horario generado
+  }
+
+  // Filas de la tabla: bloques de clase y, entre ellos, el recreo
+  get filas(): { tipo: 'clase' | 'recreo'; inicio: string; fin: string }[] {
+    const bloques: { inicio: string; fin: string }[] = this.resultado?.bloques || [];
+    const filas: { tipo: 'clase' | 'recreo'; inicio: string; fin: string }[] = [];
+    bloques.forEach((b, i) => {
+      if (i > 0 && bloques[i - 1].fin !== b.inicio) {
+        filas.push({ tipo: 'recreo', inicio: bloques[i - 1].fin, fin: b.inicio });
+      }
+      filas.push({ tipo: 'clase', inicio: b.inicio, fin: b.fin });
+    });
+    return filas;
+  }
+
+  indiceEn(dia: string, inicio: string): number {
+    return this.clasesEditadas.findIndex(c => c.dia === dia && c.horaInicio === inicio);
+  }
+
+  // Clic 1: selecciona una clase · Clic 2: la mueve (casilla libre) o la intercambia (casilla ocupada)
+  clicCelda(dia: string, fila: { inicio: string; fin: string }): void {
+    if (this.guardando) return;
+    const i = this.indiceEn(dia, fila.inicio);
+
+    if (this.seleccion === null) {
+      if (i >= 0) this.seleccion = i;
+      return;
+    }
+    if (i === this.seleccion) { this.seleccion = null; return; }
+
+    this.pilaDeshacer.push(this.clasesEditadas.map(c => ({ ...c })));
+    const origen = this.clasesEditadas[this.seleccion];
+    const anterior = { dia: origen.dia, horaInicio: origen.horaInicio, horaFin: origen.horaFin };
+    Object.assign(origen, { dia, horaInicio: fila.inicio, horaFin: fila.fin });
+    if (i >= 0) Object.assign(this.clasesEditadas[i], anterior); // intercambio
+
+    this.ajustesManuales++;
+    this.seleccion = null;
+    this.validar();
+  }
+
+  deshacer(): void {
+    const previo = this.pilaDeshacer.pop();
+    if (!previo) return;
+    this.clasesEditadas = previo;
+    this.ajustesManuales = Math.max(0, this.ajustesManuales - 1);
+    this.seleccion = null;
+    this.validar();
+  }
+
+  volverAlGenerado(): void {
+    this.clasesEditadas = this.clasesOriginales.map(c => ({ ...c }));
+    this.pilaDeshacer = [];
+    this.ajustesManuales = 0;
+    this.seleccion = null;
+    this.validar();
+  }
+
+  // Se envía solo lo que el administrador puede cambiar: la carga, el día y la hora
+  private clasesParaEnviar(): any[] {
+    return this.clasesEditadas.map(c => ({
+      cargaHorariaId: c.cargaHorariaId, dia: c.dia, horaInicio: c.horaInicio, horaFin: c.horaFin
+    }));
+  }
+
+  validar(): void {
+    if (!this.cursoId || !this.clasesEditadas.length) return;
+    const seq = ++this.validacionSeq;
+    this.validando = true;
+    this.horarioService.validar({
+      periodoId: this.periodoId, cursoId: Number(this.cursoId), clases: this.clasesParaEnviar()
+    }).subscribe({
+      next: (r: any) => {
+        if (seq !== this.validacionSeq) return;
+        this.validacion = r.data;
+        this.validando = false;
+        this.cdr.detectChanges();
+      },
+      error: (e: any) => {
+        if (seq !== this.validacionSeq) return;
+        this.validando = false;
+        this.validacion = null;
+        this.errorMessage = e.error?.message || 'No se pudo validar el horario';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  get aptitud(): number { return this.validacion?.fitness ?? this.resultado?.fitness ?? 0; }
+  get conflictosActuales(): number { return this.validacion?.conflictos ?? this.resultado?.conflictos ?? 0; }
+  get puedeGuardar(): boolean { return !!this.validacion?.valido && !this.validando; }
+  get crucesDuros(): any[] { return [...(this.validacion?.errores || []).map((m: string) => ({ mensaje: m })), ...(this.validacion?.cruces || [])]; }
+  get avisosDistribucion(): any[] { return this.validacion?.avisos?.distribucion || []; }
+
+  tieneCruce(dia: string, inicio: string): boolean {
+    return (this.validacion?.cruces || []).some((c: any) => c.dia === dia && c.horaInicio === inicio);
+  }
+
+  fueAjustada(i: number): boolean {
+    const o = this.clasesOriginales[i], c = this.clasesEditadas[i];
+    return !!o && !!c && (o.dia !== c.dia || o.horaInicio !== c.horaInicio);
+  }
+
+  color(asignatura: string): ColorAsignatura {
+    return colorAsignatura(asignatura);
+  }
+
   getFitnessClass(): string {
     if (!this.resultado) return '';
-    const f = this.resultado.fitness;
+    const f = this.aptitud; // ✅ HU-12: valor actualizado tras cada ajuste
     if (f >= 95) return 'fitness-excelente';
     if (f >= 80) return 'fitness-bueno';
     if (f >= 60) return 'fitness-regular';

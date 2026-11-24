@@ -21,6 +21,11 @@ export class HorarioService {
     return this.http.post(`${this.apiUrl}/guardar`, data);
   }
 
+    // ✅ HU-12: validar un horario ajustado a mano (no guarda)
+  validar(data: { periodoId: number; cursoId: number; clases: any[] }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/validar`, data);
+  }
+
   // 📋 Listar horarios
   getAll(): Observable<any> {
     return this.http.get(this.apiUrl);
