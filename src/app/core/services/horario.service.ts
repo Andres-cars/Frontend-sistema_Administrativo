@@ -12,8 +12,9 @@ export class HorarioService {
   constructor(private http: HttpClient) {}
 
   // 🧬 Generar horario (sin guardar)
-  generar(periodoId: number, jornadaId: number, cursoId: number | null = null): Observable<any> {
-    return this.http.post(`${this.apiUrl}/generar`, { periodoId, jornadaId, cursoId  });
+  // ✅ HU-14: escenario = null (General) o { quitarAsignaturaId, reemplazoAsignaturaId }
+  generar(periodoId: number, jornadaId: number, cursoId: number | null = null, escenario: any = null): Observable<any> {
+    return this.http.post(`${this.apiUrl}/generar`, { periodoId, jornadaId, cursoId, escenario });
   }
 
   // 💾 Guardar horario
@@ -22,7 +23,7 @@ export class HorarioService {
   }
 
     // ✅ HU-12: validar un horario ajustado a mano (no guarda)
-  validar(data: { periodoId: number; cursoId: number; clases: any[] }): Observable<any> {
+  validar(data: { periodoId: number; cursoId: number; clases: any[]; escenario?: any }): Observable<any> {
     return this.http.post(`${this.apiUrl}/validar`, data);
   }
 

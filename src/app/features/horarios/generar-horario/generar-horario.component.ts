@@ -8,6 +8,7 @@ import { timeout } from 'rxjs';
 import { HorarioService } from '../../../core/services/horario.service';
 import { CursoService } from '../../../core/services/curso.service';
 import { PeriodoService } from '../../../core/services/periodo.service'; // ✅ PERIODOS
+import { CargaHorariaService } from '../../../core/services/carga-horaria.service'; // ✅ HU-14
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';// ✅ NUEVO
 import { colorAsignatura, ColorAsignatura } from '../../../core/utils/colores-asignatura'; // ✅ HU-12
 
@@ -59,6 +60,13 @@ export class GenerarHorarioComponent implements OnInit {
   validacion: any = null;              // respuesta de POST /horarios/validar
   validando = false;
   private validacionSeq = 0;           // descarta respuestas viejas
+
+  // ✅ HU-14: escenario "Sin <materia>" (p. ej. sin Chino) con una materia de reemplazo
+  tipoEscenario: 'GENERAL' | 'SIN_MATERIA' = 'GENERAL';
+  materiasCurso: { id: number; nombre: string; horas: number; docente: string }[] = [];
+  quitarAsignaturaId: number | null = null;
+  reemplazoAsignaturaId: number | null = null;
+  private escenarioGenerado: any = null; // el escenario con el que se generó el resultado actual
   readonly diasSemana = [
     { clave: 'LUNES', label: 'LUNES' }, { clave: 'MARTES', label: 'MARTES' },
     { clave: 'MIERCOLES', label: 'MIÉRCOLES' }, { clave: 'JUEVES', label: 'JUEVES' },
@@ -69,6 +77,7 @@ export class GenerarHorarioComponent implements OnInit {
     private horarioService: HorarioService,
     private cursoService: CursoService,
     private periodoService: PeriodoService, // ✅ PERIODOS
+    private cargaService: CargaHorariaService, // ✅ HU-14
     private router: Router,
     private cdr: ChangeDetectorRef
   ) {}
@@ -120,6 +129,7 @@ export class GenerarHorarioComponent implements OnInit {
     this.errorMessage = '';
     this.successMessage = '';
     this.faltanCargas = false;
+    this.cargarMateriasCurso(); // ✅ HU-14: las materias dependen del periodo
   }
 
   // Solo los horarios guardados del periodo elegido
@@ -141,6 +151,51 @@ export class GenerarHorarioComponent implements OnInit {
     } else {
       this.nombreHorario = '';
     }
+    this.cargarMateriasCurso(); // ✅ HU-14
+  }
+
+  // =====================================================
+  // ✅ HU-14: ESCENARIO "SIN <MATERIA>"
+  // =====================================================
+  cargarMateriasCurso(): void {
+    this.materiasCurso = [];
+    this.quitarAsignaturaId = null;
+    this.reemplazoAsignaturaId = null;
+    if (!this.cursoId) return;
+
+    this.cargaService.getByCurso(Number(this.cursoId)).subscribe({
+      next: (response: any) => {
+        const cargas = (response.data || []).filter((c: any) =>
+          c.estado !== false && Number(c.periodo_id ?? c.periodo?.id) === Number(this.periodoId));
+        this.materiasCurso = cargas.map((c: any) => ({
+          id: Number(c.asignatura_id ?? c.asignatura?.id),
+          nombre: c.asignatura?.nombre || 'Materia',
+          horas: Number(c.horas_semanales) || 0,
+          docente: c.docente ? `${c.docente.nombres} ${c.docente.apellidos}` : ''
+        })).sort((a: any, b: any) => a.nombre.localeCompare(b.nombre));
+        // Por defecto se propone quitar Chino, si el curso lo tiene
+        const chino = this.materiasCurso.find(m => /chino|mandar/i.test(m.nombre));
+        this.quitarAsignaturaId = chino ? chino.id : null;
+        this.cdr.detectChanges();
+      },
+      error: () => { this.materiasCurso = []; this.cdr.detectChanges(); }
+    });
+  }
+
+  onEscenarioChange(): void {
+    this.resultado = null;
+    this.successMessage = '';
+    this.errorMessage = '';
+  }
+
+  get materiaQuitada() { return this.materiasCurso.find(m => m.id === Number(this.quitarAsignaturaId)); }
+  get materiaReemplazo() { return this.materiasCurso.find(m => m.id === Number(this.reemplazoAsignaturaId)); }
+  get materiasParaReemplazo() { return this.materiasCurso.filter(m => m.id !== Number(this.quitarAsignaturaId)); }
+
+  // Lo que se envía al backend: null = escenario General
+  get escenarioPayload(): any {
+    if (this.tipoEscenario !== 'SIN_MATERIA') return null;
+    return { quitarAsignaturaId: Number(this.quitarAsignaturaId), reemplazoAsignaturaId: Number(this.reemplazoAsignaturaId) };
   }
 
   // ============================================
@@ -153,6 +208,10 @@ export class GenerarHorarioComponent implements OnInit {
       this.errorMessage = 'Debe seleccionar un curso primero';
       return;
     }
+    if (this.tipoEscenario === 'SIN_MATERIA' && (!this.quitarAsignaturaId || !this.reemplazoAsignaturaId)) {
+      this.errorMessage = 'Elige la materia que se quita y la materia de reemplazo.'; // ✅ HU-14
+      return;
+    }
 
     this.generando = true;
     this.errorMessage = '';
@@ -163,7 +222,7 @@ export class GenerarHorarioComponent implements OnInit {
     const startTime = Date.now();
 
     this.horarioService
-      .generar(this.periodoId, this.jornadaId, this.cursoId)
+      .generar(this.periodoId, this.jornadaId, this.cursoId, this.escenarioPayload) // ✅ HU-14
       .pipe(timeout(60000))
       .subscribe({
         next: (response) => {
@@ -179,6 +238,7 @@ export class GenerarHorarioComponent implements OnInit {
             }
 
             this.resultado = response.data;
+            this.escenarioGenerado = this.escenarioPayload; // ✅ HU-14: se usa igual al validar y guardar
             this.iniciarAjuste(); // ✅ HU-12
             this.completo = this.resultado.completo;
             this.clasesFaltantes = this.resultado.clasesFaltantes || 0;
@@ -259,7 +319,8 @@ export class GenerarHorarioComponent implements OnInit {
       nombre: this.nombreHorario,
       cursoId: this.cursoId,                      // ✅ HU-12
       clases: this.clasesParaEnviar(),            // ✅ HU-12: con los ajustes manuales
-      ajustesManuales: this.ajustesManuales       // ✅ HU-12: para el historial
+      ajustesManuales: this.ajustesManuales,      // ✅ HU-12: para el historial
+      escenario: this.escenarioGenerado           // ✅ HU-14
     };
 
     this.horarioService.guardar(data).subscribe({
@@ -441,7 +502,8 @@ export class GenerarHorarioComponent implements OnInit {
     const seq = ++this.validacionSeq;
     this.validando = true;
     this.horarioService.validar({
-      periodoId: this.periodoId, cursoId: Number(this.cursoId), clases: this.clasesParaEnviar()
+      periodoId: this.periodoId, cursoId: Number(this.cursoId), clases: this.clasesParaEnviar(),
+      escenario: this.escenarioGenerado // ✅ HU-14
     }).subscribe({
       next: (r: any) => {
         if (seq !== this.validacionSeq) return;

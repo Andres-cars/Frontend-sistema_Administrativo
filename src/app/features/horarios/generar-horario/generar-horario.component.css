@@ -341,3 +341,27 @@ select.form-control {
 .alerta-cruce ul, .alerta-dist ul { margin: 0 0 6px 18px; padding: 0; }
 .alerta-ok { background: #effbf3; border: 1px solid #a7e3bf; border-left: 5px solid #22a35a; color: #166534; }
 .nota-bloqueo { align-self: center; color: #b42318; font-weight: 600; font-size: 13px; }
+/* =========================================
+   ✅ HU-14: ESCENARIO "SIN <MATERIA>"
+========================================= */
+.escenario-box {
+  margin: -4px 0 18px; padding: 14px 16px;
+  background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 12px;
+}
+.escenario-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.escenario-nota { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #5b21b6; }
+.escenario-resultado {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-bottom: 14px; padding: 10px 14px; border-radius: 10px;
+  background: #f5f3ff; border: 1px solid #ddd6fe; color: #5b21b6; font-size: 13px;
+}
+.escenario-resultado i { font-size: 17px; margin-top: 1px; }
+.badge-escenario { background: #ede9fe; color: #6d28d9; }
+.version { margin-left: 6px; font-size: 11px; color: var(--texto-claro); }
+
+@media (max-width: 600px) {
+  .escenario-grid { grid-template-columns: 1fr; }
+}
+@media (min-width: 1001px) {
+  .config-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* ✅ HU-14: 4 campos */
+}

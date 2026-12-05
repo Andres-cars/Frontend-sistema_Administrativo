@@ -59,12 +59,63 @@
         }
       </div>
 
+      <!-- ✅ HU-14: escenario -->
+      <div class="form-group">
+        <label>Escenario</label>
+        <select [(ngModel)]="tipoEscenario" (ngModelChange)="tipoEscenario = $event; onEscenarioChange()"
+                class="form-control" name="escenario">
+          <option value="GENERAL">General (todas las materias)</option>
+          <option value="SIN_MATERIA">Sin una materia (p. ej. sin Chino)</option>
+        </select>
+      </div>
+
       <div class="form-group">
         <label>Nombre del Horario</label>
         <input type="text" [(ngModel)]="nombreHorario" class="form-control"
                name="nombre" placeholder="Ej: Horario 8vo A">
       </div>
     </div>
+
+    <!-- ✅ HU-14: materia que se quita y materia de reemplazo -->
+    @if (tipoEscenario === 'SIN_MATERIA') {
+      <div class="escenario-box">
+        @if (!cursoId) {
+          <p class="escenario-nota">Primero elige un curso.</p>
+        } @else {
+          <div class="escenario-grid">
+            <div class="form-group">
+              <label>Materia que se quita <span class="requerido">*</span></label>
+              <select [(ngModel)]="quitarAsignaturaId" (ngModelChange)="quitarAsignaturaId = $event; reemplazoAsignaturaId = null; onEscenarioChange()"
+                      class="form-control" name="quitar">
+                <option [ngValue]="null">-- Seleccione --</option>
+                @for (m of materiasCurso; track m.id) {
+                  <option [ngValue]="m.id">{{ m.nombre }} ({{ m.horas }} h)</option>
+                }
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Materia de reemplazo <span class="requerido">*</span></label>
+              <select [(ngModel)]="reemplazoAsignaturaId" (ngModelChange)="reemplazoAsignaturaId = $event; onEscenarioChange()"
+                      class="form-control" name="reemplazo" [disabled]="!quitarAsignaturaId">
+                <option [ngValue]="null">-- Seleccione --</option>
+                @for (m of materiasParaReemplazo; track m.id) {
+                  <option [ngValue]="m.id">{{ m.nombre }} ({{ m.horas }} h · {{ m.docente }})</option>
+                }
+              </select>
+            </div>
+          </div>
+          @if (materiaQuitada && materiaReemplazo) {
+            <p class="escenario-nota">
+              Las <strong>{{ materiaQuitada.horas }} h</strong> de {{ materiaQuitada.nombre }} pasan a
+              <strong>{{ materiaReemplazo.nombre }}</strong>
+              ({{ materiaReemplazo.horas }} h → {{ materiaReemplazo.horas + materiaQuitada.horas }} h, {{ materiaReemplazo.docente }}).
+              {{ materiaReemplazo.nombre }} puede tener hasta <strong>3 horas seguidas</strong> el mismo día.
+              Las cargas horarias no se modifican.
+            </p>
+          }
+        }
+      </div>
+    }
 
     <button class="btn btn-primary" (click)="generarHorario()" [disabled]="generando">
       @if (generando) {
@@ -103,6 +154,19 @@
         <i class="ti ti-chart-bar"></i>
         Resultado del Algoritmo
       </h3>
+
+      <!-- ✅ HU-14: escenario del resultado -->
+      @if (resultado.escenario?.reemplazo) {
+        <div class="escenario-resultado">
+          <i class="ti ti-arrows-exchange"></i>
+          <span>
+            Escenario <strong>{{ resultado.escenario.nombre }}</strong>:
+            {{ resultado.escenario.quitar.nombre }} ({{ resultado.escenario.quitar.horas }} h) se reemplazó por
+            <strong>{{ resultado.escenario.reemplazo.nombre }}</strong>
+            ({{ resultado.escenario.reemplazo.horasAntes }} → {{ resultado.escenario.reemplazo.horasDespues }} h).
+          </span>
+        </div>
+      }
 
       <div class="metrics">
         <div class="metric" [ngClass]="getFitnessClass()">
@@ -303,6 +367,7 @@
               <th>ID</th>
               <th>Nombre</th>
               <th>Período</th>
+              <th>Escenario</th>
               <th>Generado</th>
               <th>Estado</th>
               <th>Acciones</th>
@@ -314,6 +379,13 @@
                 <td class="col-id">{{ h.id }}</td>
                 <td>{{ h.nombre }}</td>
                 <td>{{ h.periodo?.nombre || ('Periodo ' + h.periodo_id) }}</td>
+                <!-- ✅ HU-14: escenario y versión -->
+                <td>
+                  <span class="badge" [class.badge-escenario]="h.escenario && h.escenario !== 'General'" [class.badge-manual]="!h.escenario || h.escenario === 'General'">
+                    {{ h.escenario || 'General' }}
+                  </span>
+                  <small class="version">v{{ h.version || 1 }}</small>
+                </td>
                 <td>
                   @if (h.generado_automaticamente) {
                     <span class="badge badge-auto">Automático</span>
