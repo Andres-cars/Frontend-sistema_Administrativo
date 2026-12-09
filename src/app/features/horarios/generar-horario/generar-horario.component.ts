@@ -7,10 +7,10 @@ import { timeout } from 'rxjs';
 
 import { HorarioService } from '../../../core/services/horario.service';
 import { CursoService } from '../../../core/services/curso.service';
-import { PeriodoService } from '../../../core/services/periodo.service'; // ✅ PERIODOS
-import { CargaHorariaService } from '../../../core/services/carga-horaria.service'; // ✅ HU-14
-import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';// ✅ NUEVO
-import { colorAsignatura, ColorAsignatura } from '../../../core/utils/colores-asignatura'; // ✅ HU-12
+import { PeriodoService } from '../../../core/services/periodo.service'; 
+import { CargaHorariaService } from '../../../core/services/carga-horaria.service'; 
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { colorAsignatura, ColorAsignatura } from '../../../core/utils/colores-asignatura'; 
 
 @Component({
   selector: 'app-generar-horario',
@@ -22,7 +22,7 @@ import { colorAsignatura, ColorAsignatura } from '../../../core/utils/colores-as
 export class GenerarHorarioComponent implements OnInit {
   // Parámetros
   periodoId: number = 1;
-  periodos: any[] = []; // ✅ PERIODOS: se cargan de la base
+  periodos: any[] = []; 
   jornadaId: number = 1;
   cursoId: number | null = null;
   nombreHorario: string = '';
@@ -223,7 +223,7 @@ export class GenerarHorarioComponent implements OnInit {
 
     this.horarioService
       .generar(this.periodoId, this.jornadaId, this.cursoId, this.escenarioPayload) // ✅ HU-14
-      .pipe(timeout(60000))
+      .pipe(timeout(180000))
       .subscribe({
         next: (response) => {
           const tiempoTranscurrido = Date.now() - startTime;
