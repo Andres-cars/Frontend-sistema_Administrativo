@@ -54,7 +54,7 @@
               <option value="">Seleccione un curso</option>
               @for (curso of cursos; track curso.id) {
                 <option [value]="curso.id">
-                  {{ curso.nivel }} {{ curso.grado }} "{{ curso.paralelo }}"
+                  {{ nombreCurso(curso) }}
                 </option>
               }
             </select>

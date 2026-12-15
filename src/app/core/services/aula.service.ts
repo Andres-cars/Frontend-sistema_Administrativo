@@ -11,8 +11,9 @@ export class AulaService {
 
   constructor(private http: HttpClient) {}
 
-  getAll(): Observable<any> {
-    return this.http.get(this.apiUrl);
+  // 📋 Listar aulas con los cursos que las usan 
+  getAll(todas: boolean = false): Observable<any> {
+    return this.http.get(this.apiUrl, { params: todas ? { todas: 'true' } : {} });
   }
 
   getById(id: number): Observable<any> {
@@ -27,11 +28,17 @@ export class AulaService {
     return this.http.put(`${this.apiUrl}/${id}`, data);
   }
 
+  // 🗑️ Desactivar aula (no si un curso activo la usa)
   delete(id: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/${id}`);
   }
 
+  // ♻️ Reactivar o desactivar 
+  cambiarEstado(id: number, estado: boolean): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/${id}/estado`, { estado });
+  }
+
   search(termino: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/search?termino=${termino}`);
+    return this.http.get(`${this.apiUrl}/search`, { params: { termino } });
   }
 }

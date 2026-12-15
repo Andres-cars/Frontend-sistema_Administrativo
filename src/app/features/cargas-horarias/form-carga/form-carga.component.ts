@@ -8,6 +8,7 @@ import { CursoService } from '../../../core/services/curso.service';
 import { PeriodoService } from '../../../core/services/periodo.service'; // ✅ PERIODOS
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { nombreCurso } from '../../../core/utils/curso';
 
 @Component({
   selector: 'app-form-carga',
@@ -17,6 +18,7 @@ import { CommonModule } from '@angular/common';
   styleUrls: ['./form-carga.component.css']
 })
 export class FormCargaComponent implements OnInit {
+  nombreCurso = nombreCurso; // ✅ A3.3 (RN-02): nombre único del curso
   carga: any = {
     docente_id: '',
     asignatura_id: '',

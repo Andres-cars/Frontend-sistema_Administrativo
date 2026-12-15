@@ -309,3 +309,23 @@ td .btn.btn-danger:hover { border-color: #C0392B; color: #C0392B; background: #f
 .fila-eliminando td {
   background: #fdecee !important;
 }
+/* ============================================
+   ✅ A3.3: ACTIVOS / INACTIVOS Y AVISOS
+   ============================================ */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip {
+  height: 32px; padding: 0 12px; border: 1px solid #e5e2db; border-radius: 999px;
+  background: #ffffff; color: #6b6d75; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: .15s;
+}
+.chip span { margin-left: 4px; opacity: .75; }
+.chip:hover { border-color: #6b6d75; }
+.chip.activo { background: #a91b2e; border-color: #a91b2e; color: #fff; }
+.alert-warning {
+  position: relative; padding: 12px 40px 12px 16px; margin-bottom: 14px; border-radius: 12px;
+  background: #fff8e6; color: #7a5300; border: 1px solid #f3dca0; font-size: 13.5px;
+}
+.aviso-cerrar {
+  position: absolute; top: 8px; right: 12px; border: none; background: none;
+  font-size: 18px; line-height: 1; color: #7a5300; cursor: pointer;
+}
+.fila-inactiva td { opacity: .6; }

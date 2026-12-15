@@ -13,7 +13,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
   templateUrl: './lista-aulas.component.html',
   styleUrls: ['./lista-aulas.component.css'],
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterOutlet, ConfirmDialogComponent] // ✅ NUEVO
+  imports: [FormsModule, CommonModule, RouterOutlet, ConfirmDialogComponent] //
 })
 export class ListaAulasComponent implements OnInit, OnDestroy {
 
@@ -28,8 +28,12 @@ export class ListaAulasComponent implements OnInit, OnDestroy {
 
   isAdmin: boolean = false;
   filtroBusqueda: string = '';
+  //  activas / inactivas y reactivar
+  filtroEstado: 'activas' | 'inactivas' = 'activas';
+  reactivando: { id: number; nombre: string } | null = null;
+  reactivandoCargando = false;
 
-  // ✅ NUEVO: confirmación de eliminar
+  //  confirmación de eliminar
   eliminando: { id: number; nombre: string } | null = null;
   eliminandoCargando = false;
 
@@ -93,9 +97,10 @@ export class ListaAulasComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.errorMessage = '';
 
-    this.aulaService.getAll().subscribe({
+    this.aulaService.getAll(true).subscribe({
       next: (response) => {
-        this.aulas = (response.data || []).sort((a: any, b: any) => a.id - b.id);
+        this.aulas = (response.data || []).sort((a: any, b: any) =>
+          (a.nombre || '').localeCompare(b.nombre || '', 'es', { numeric: true }));
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -116,7 +121,7 @@ export class ListaAulasComponent implements OnInit, OnDestroy {
     this.router.navigate([`/aulas/editar/${id}`]);
   }
 
-  // ===== ✅ NUEVO: ELIMINAR CON CONFIRMACIÓN =====
+  // =====  ELIMINAR CON CONFIRMACIÓN =====
 
   // 1. Al presionar 🗑️: abre el diálogo
   pedirEliminar(aula: any): void {
@@ -131,7 +136,7 @@ export class ListaAulasComponent implements OnInit, OnDestroy {
     this.eliminando = null;
   }
 
-  // 3. Al presionar "Sí, eliminar": elimina de verdad
+  // 3. Al presionar "Sí, desactivar": el aula no se borra; no se puede si un curso activo la usa
   confirmarEliminar(): void {
     if (!this.eliminando) return;
     this.eliminandoCargando = true;
@@ -140,17 +145,50 @@ export class ListaAulasComponent implements OnInit, OnDestroy {
       next: () => {
         this.eliminandoCargando = false;
         this.eliminando = null;
-        this.mostrarToast('Aula eliminada', 'El registro se eliminó correctamente.');
+        this.mostrarToast('Aula desactivada', 'Puedes reactivarla desde «Inactivas».');
         this.cargarAulas();
       },
       error: (error) => {
         this.eliminandoCargando = false;
         this.eliminando = null;
-        this.errorMessage = error.error?.message || 'Error al eliminar aula';
+        this.errorMessage = error.error?.message || 'Error al desactivar aula';
         console.error('❌ Error:', error);
         this.cdr.detectChanges();
       }
     });
+  }
+
+  // == A3.3: REACTIVAR =====
+  pedirReactivar(aula: any): void {
+    this.reactivando = { id: aula.id, nombre: aula.nombre };
+  }
+
+  confirmarReactivar(): void {
+    if (!this.reactivando) return;
+    this.reactivandoCargando = true;
+    this.aulaService.cambiarEstado(this.reactivando.id, true).subscribe({
+      next: () => {
+        this.reactivandoCargando = false;
+        this.reactivando = null;
+        this.filtroEstado = 'activas';
+        this.mostrarToast('Aula reactivada', 'El aula vuelve a estar disponible para los cursos.');
+        this.cargarAulas();
+      },
+      error: (error) => {
+        this.reactivandoCargando = false;
+        this.reactivando = null;
+        this.errorMessage = error.error?.message || 'Error al reactivar aula';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  get totalActivas(): number {
+    return this.aulas.filter(a => a.estado).length;
+  }
+
+  get totalInactivas(): number {
+    return this.aulas.filter(a => !a.estado).length;
   }
 
   irADashboard(): void {
@@ -158,10 +196,12 @@ export class ListaAulasComponent implements OnInit, OnDestroy {
   }
 
   aulasFiltradas(): any[] {
-    if (!this.filtroBusqueda) return this.aulas;
+    const porEstado = this.aulas.filter(a => (this.filtroEstado === 'activas') === !!a.estado);
+    if (!this.filtroBusqueda) return porEstado;
     const q = this.filtroBusqueda.toLowerCase().trim();
-    return this.aulas.filter(a =>
+    return porEstado.filter(a =>
       (a.nombre || '').toLowerCase().includes(q) ||
+      (a.cursos || []).join(' ').toLowerCase().includes(q) ||
       (a.tipo || '').toLowerCase().includes(q) ||
       (a.capacidad?.toString() || '').includes(q)
     );

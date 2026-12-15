@@ -27,6 +27,16 @@
     }
   </div>
 
+  <!-- ✅ A3.3: activas / desactivadas -->
+  <div class="chips">
+    <button type="button" class="chip" [class.activo]="filtroEstado === 'activas'" (click)="filtroEstado = 'activas'">
+      Activas <span>{{ totalActivas }}</span>
+    </button>
+    <button type="button" class="chip" [class.activo]="filtroEstado === 'inactivas'" (click)="filtroEstado = 'inactivas'">
+      Inactivas <span>{{ totalInactivas }}</span>
+    </button>
+  </div>
+
   <!-- Toast flotante de éxito -->
   @if (successMessage) {
     <div class="toast-flotante" role="status">
@@ -62,13 +72,14 @@
             <th>Nombre</th>
             <th>Capacidad</th>
             <th>Tipo</th>
+            <th>Curso asignado</th>
             @if (isAdmin) { <th>Acciones</th> }
           </tr>
         </thead>
         <tbody>
           @for (aula of aulasFiltradas(); track aula.id) {
             <!-- ✅ NUEVO: la fila se pinta si se está por eliminar -->
-            <tr [class.fila-eliminando]="eliminando?.id === aula.id">
+            <tr [class.fila-eliminando]="eliminando?.id === aula.id" [class.fila-inactiva]="!aula.estado">
               <td>{{ aula.id }}</td>
               <td>{{ aula.nombre }}</td>
               <td>
@@ -77,11 +88,24 @@
                 </span>
               </td>
               <td>{{ aula.tipo || '-' }}</td>
+              <!-- ✅ A3.3 (HU-07): curso que usa el aula; más de uno se marca como compartida -->
+              <td>
+                @if (aula.cursos?.length) {
+                  <span class="badge" [class.bg-warning]="aula.cursos.length > 1" [class.bg-success]="aula.cursos.length === 1">
+                    {{ aula.cursos.join(', ') }}{{ aula.cursos.length > 1 ? ' (compartida)' : '' }}
+                  </span>
+                } @else {
+                  <span class="text-muted">Libre</span>
+                }
+              </td>
               @if (isAdmin) {
                 <td>
-                  <button (click)="irAEditar(aula.id)" class="btn btn-warning me-1" title="Editar">✏️</button>
-                  <!-- ✅ NUEVO: abre el diálogo en vez del confirm() -->
-                  <button (click)="pedirEliminar(aula)" class="btn btn-danger" title="Eliminar">🗑️</button>
+                  @if (aula.estado) {
+                    <button (click)="irAEditar(aula.id)" class="btn btn-warning me-1" title="Editar">✏️</button>
+                    <button (click)="pedirEliminar(aula)" class="btn btn-danger" title="Desactivar">🗑️</button>
+                  } @else {
+                    <button (click)="pedirReactivar(aula)" class="btn btn-warning" title="Reactivar">♻️ Reactivar</button>
+                  }
                 </td>
               }
             </tr>
@@ -97,6 +121,8 @@
       <p class="text-muted">
         @if (filtroBusqueda) {
           🔍 No se encontraron aulas para "{{ filtroBusqueda }}"
+        } @else if (filtroEstado === 'inactivas') {
+          ✅ No hay aulas desactivadas
         } @else {
           📭 No hay aulas registradas
         }
@@ -107,11 +133,25 @@
   <!-- ✅ NUEVO: diálogo de confirmación para eliminar -->
   @if (eliminando) {
     <app-confirm-dialog
-      titulo="¿Eliminar esta aula?"
+      titulo="¿Desactivar esta aula?"
       [nombre]="eliminando.nombre"
+      mensaje="Solo se puede desactivar si ningún curso activo la usa. Podrás reactivarla desde «Inactivas»."
+      textoConfirmar="Sí, desactivar"
       [cargando]="eliminandoCargando"
       (confirmar)="confirmarEliminar()"
       (cancelar)="cancelarEliminar()">
+    </app-confirm-dialog>
+  }
+
+  @if (reactivando) {
+    <app-confirm-dialog
+      titulo="¿Reactivar esta aula?"
+      [nombre]="reactivando.nombre"
+      mensaje="El aula vuelve a estar disponible para asignarla a un curso."
+      textoConfirmar="Sí, reactivar"
+      [cargando]="reactivandoCargando"
+      (confirmar)="confirmarReactivar()"
+      (cancelar)="reactivando = null">
     </app-confirm-dialog>
   }
 

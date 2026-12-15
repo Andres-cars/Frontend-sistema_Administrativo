@@ -8,6 +8,7 @@ import { catchError, timeout } from 'rxjs/operators';
 // ⚠️ Si tu servicio tiene otro nombre o ruta, copia el import que usa form-carga
 import { CargaHorariaService } from '../../../core/services/carga-horaria.service';
 import { DocenteService } from '../../../core/services/docente.service';
+import { nombreCurso } from '../../../core/utils/curso';
 
 interface DetalleCarga {
   asignatura: string;
@@ -140,7 +141,7 @@ export class ReporteCargaComponent implements OnInit {
         fila.horas += horas;
         fila.detalles.push({
           asignatura: c.asignatura?.nombre || 'Asignatura',
-          curso: c.curso ? `${c.curso.grado} "${c.curso.paralelo}"` : '',
+          curso: nombreCurso(c.curso), // ✅ A3.3 (RN-02)
           horas
         });
       });

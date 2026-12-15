@@ -7,6 +7,7 @@ import { CommonModule } from '@angular/common';
 import { CursoService } from '../../../core/services/curso.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component'; // ✅ NUEVO
+import { nombreCurso, ordenCurso, seccionDe } from '../../../core/utils/curso';
 
 @Component({
   selector: 'app-lista-cursos',
@@ -28,6 +29,13 @@ export class ListaCursosComponent implements OnInit, OnDestroy {
 
   isAdmin: boolean = false;
   filtroBusqueda: string = '';
+  // nombre único (RN-02), activos / inactivos y reactivar
+  nombreCurso = nombreCurso;
+  seccionDe = seccionDe;
+  filtroEstado: 'activos' | 'inactivos' = 'activos';
+  aviso: string = '';
+  reactivando: { id: number; nombre: string } | null = null;
+  reactivandoCargando = false;
 
   // ✅ NUEVO: confirmación de eliminar
   eliminando: { id: number; nombre: string } | null = null;
@@ -93,9 +101,9 @@ export class ListaCursosComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.errorMessage = '';
 
-    this.cursoService.getAll().subscribe({
+    this.cursoService.getAll(true).subscribe({
       next: (response) => {
-        this.cursos = (response.data || []).sort((a: any, b: any) => a.id - b.id);
+        this.cursos = (response.data || []).sort((a: any, b: any) => ordenCurso(a) - ordenCurso(b));
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -116,13 +124,13 @@ export class ListaCursosComponent implements OnInit, OnDestroy {
     this.router.navigate([`/cursos/editar/${id}`]);
   }
 
-  // ===== ✅ NUEVO: ELIMINAR CON CONFIRMACIÓN =====
+  // =====  ELIMINAR CON CONFIRMACIÓN =====
 
   // 1. Al presionar 🗑️: abre el diálogo
   pedirEliminar(curso: any): void {
     this.eliminando = {
       id: curso.id,
-      nombre: `${curso.grado} ${curso.paralelo} – ${curso.nivel}`
+      nombre: nombreCurso(curso)
     };
   }
 
@@ -131,26 +139,61 @@ export class ListaCursosComponent implements OnInit, OnDestroy {
     this.eliminando = null;
   }
 
-  // 3. Al presionar "Sí, eliminar": elimina de verdad
+  // 3. Al presionar "Sí, desactivar": el curso no se borra (HU-05, criterio 2)
   confirmarEliminar(): void {
     if (!this.eliminando) return;
     this.eliminandoCargando = true;
+    this.aviso = '';
 
     this.cursoService.delete(this.eliminando.id).subscribe({
-      next: () => {
+      next: (res) => {
         this.eliminandoCargando = false;
         this.eliminando = null;
-        this.mostrarToast('Curso eliminado', 'El registro se eliminó correctamente.');
+        this.mostrarToast('Curso desactivado', 'Puedes reactivarlo desde «Inactivos».');
+        this.aviso = res?.advertencia || '';
         this.cargarCursos();
       },
       error: (error) => {
         this.eliminandoCargando = false;
         this.eliminando = null;
-        this.errorMessage = error.error?.message || 'Error al eliminar curso';
+        this.errorMessage = error.error?.message || 'Error al desactivar curso';
         console.error('❌ Error:', error);
         this.cdr.detectChanges();
       }
     });
+  }
+
+  // ===== REACTIVAR =====
+  pedirReactivar(curso: any): void {
+    this.reactivando = { id: curso.id, nombre: nombreCurso(curso) };
+  }
+
+  confirmarReactivar(): void {
+    if (!this.reactivando) return;
+    this.reactivandoCargando = true;
+    this.cursoService.cambiarEstado(this.reactivando.id, true).subscribe({
+      next: () => {
+        this.reactivandoCargando = false;
+        this.reactivando = null;
+        this.filtroEstado = 'activos';
+        this.mostrarToast('Curso reactivado', 'El curso vuelve a estar disponible para cargas y horarios.');
+        this.cargarCursos();
+      },
+      error: (error) => {
+        this.reactivandoCargando = false;
+        this.reactivando = null;
+        this.errorMessage = error.error?.message || 'Error al reactivar curso';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  get totalActivos(): number {
+    return this.cursos.filter(c => c.estado).length;
+  }
+
+  get totalInactivos(): number {
+    return this.cursos.filter(c => !c.estado).length;
   }
 
   irADashboard(): void {
@@ -165,10 +208,11 @@ export class ListaCursosComponent implements OnInit, OnDestroy {
   }
 
   cursosFiltrados(): any[] {
-    if (!this.filtroBusqueda) return this.cursos;
+    const porEstado = this.cursos.filter(c => (this.filtroEstado === 'activos') === !!c.estado);
+    if (!this.filtroBusqueda) return porEstado;
     const q = this.filtroBusqueda.toLowerCase().trim();
-    return this.cursos.filter(c => {
-      const nombreCompleto = `${c.nivel} ${c.grado} "${c.paralelo}"`.toLowerCase();
+    return porEstado.filter(c => {
+      const nombreCompleto = nombreCurso(c).toLowerCase();
       return (
         (c.nivel || '').toLowerCase().includes(q) ||
         (c.grado || '').toLowerCase().includes(q) ||

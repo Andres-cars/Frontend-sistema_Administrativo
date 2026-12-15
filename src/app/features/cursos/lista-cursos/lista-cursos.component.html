@@ -19,13 +19,30 @@
     <input
       type="text"
       class="buscador-input"
-      placeholder="Buscar por nivel, grado, paralelo o aula..."
+      placeholder="Buscar por nombre (8.° A EGB), grado, paralelo o aula..."
       [(ngModel)]="filtroBusqueda"
       name="filtroCursos">
     @if (filtroBusqueda) {
       <button type="button" class="buscador-clear" (click)="limpiarFiltro()" title="Limpiar">×</button>
     }
   </div>
+
+  <!-- ✅ A3.3: activos / desactivados -->
+  <div class="chips">
+    <button type="button" class="chip" [class.activo]="filtroEstado === 'activos'" (click)="filtroEstado = 'activos'">
+      Activos <span>{{ totalActivos }}</span>
+    </button>
+    <button type="button" class="chip" [class.activo]="filtroEstado === 'inactivos'" (click)="filtroEstado = 'inactivos'">
+      Inactivos <span>{{ totalInactivos }}</span>
+    </button>
+  </div>
+
+  @if (aviso) {
+    <div class="alert alert-warning">
+      ⚠️ {{ aviso }}
+      <button type="button" class="aviso-cerrar" (click)="aviso = ''" title="Cerrar">×</button>
+    </div>
+  }
 
   <!-- Toast flotante de éxito -->
   @if (successMessage) {
@@ -59,10 +76,9 @@
         <thead>
           <tr>
             <th>ID</th>
+            <th>Curso</th>
             <th>Nivel</th>
-            <th>Grado</th>
-            <th>Paralelo</th>
-            <th>Nombre Completo</th>
+            <th>Sección</th>
             <th>Aula</th>
             @if (isAdmin) { <th>Acciones</th> }
           </tr>
@@ -70,16 +86,11 @@
         <tbody>
           @for (curso of cursosFiltrados(); track curso.id) {
             <!-- ✅ NUEVO: la fila se pinta si se está por eliminar -->
-            <tr [class.fila-eliminando]="eliminando?.id === curso.id">
+            <tr [class.fila-eliminando]="eliminando?.id === curso.id" [class.fila-inactiva]="!curso.estado">
               <td>{{ curso.id }}</td>
+              <td><span class="badge bg-primary">{{ nombreCurso(curso) }}</span></td>
               <td>{{ curso.nivel }}</td>
-              <td>{{ curso.grado }}</td>
-              <td>{{ curso.paralelo }}</td>
-              <td>
-                <span class="badge bg-primary">
-                  {{ curso.nivel }} {{ curso.grado }} "{{ curso.paralelo }}"
-                </span>
-              </td>
+              <td>{{ seccionDe(curso.grado) }}</td>
               <td>
                 @if (nombreAula(curso)) {
                   <span class="badge-aula">🏛️ {{ nombreAula(curso) }}</span>
@@ -89,9 +100,12 @@
               </td>
               @if (isAdmin) {
                 <td>
-                  <button (click)="irAEditar(curso.id)" class="btn btn-warning me-1" title="Editar">✏️</button>
-                  <!-- ✅ NUEVO: abre el diálogo en vez del confirm() -->
-                  <button (click)="pedirEliminar(curso)" class="btn btn-danger" title="Eliminar">🗑️</button>
+                  @if (curso.estado) {
+                    <button (click)="irAEditar(curso.id)" class="btn btn-warning me-1" title="Editar">✏️</button>
+                    <button (click)="pedirEliminar(curso)" class="btn btn-danger" title="Desactivar">🗑️</button>
+                  } @else {
+                    <button (click)="pedirReactivar(curso)" class="btn btn-warning" title="Reactivar">♻️ Reactivar</button>
+                  }
                 </td>
               }
             </tr>
@@ -107,6 +121,8 @@
       <p class="text-muted">
         @if (filtroBusqueda) {
           🔍 No se encontraron cursos para "{{ filtroBusqueda }}"
+        } @else if (filtroEstado === 'inactivos') {
+          ✅ No hay cursos desactivados
         } @else {
           📭 No hay cursos registrados
         }
@@ -114,14 +130,28 @@
     </div>
   }
 
-  <!-- ✅ NUEVO: diálogo de confirmación para eliminar -->
+  <!-- ✅ A3.3: el curso no se elimina, se desactiva (HU-05, criterio 2) -->
   @if (eliminando) {
     <app-confirm-dialog
-      titulo="¿Eliminar este curso?"
+      titulo="¿Desactivar este curso?"
       [nombre]="eliminando.nombre"
+      mensaje="Deja de aparecer en cargas horarias y en la generación de horarios. Podrás reactivarlo desde «Inactivos»."
+      textoConfirmar="Sí, desactivar"
       [cargando]="eliminandoCargando"
       (confirmar)="confirmarEliminar()"
       (cancelar)="cancelarEliminar()">
+    </app-confirm-dialog>
+  }
+
+  @if (reactivando) {
+    <app-confirm-dialog
+      titulo="¿Reactivar este curso?"
+      [nombre]="reactivando.nombre"
+      mensaje="El curso vuelve a estar disponible para cargas horarias y horarios."
+      textoConfirmar="Sí, reactivar"
+      [cargando]="reactivandoCargando"
+      (confirmar)="confirmarReactivar()"
+      (cancelar)="reactivando = null">
     </app-confirm-dialog>
   }
 

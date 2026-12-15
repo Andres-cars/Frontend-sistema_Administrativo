@@ -9,6 +9,7 @@ import autoTable from 'jspdf-autotable';
 
 import { HorarioService } from '../../../core/services/horario.service';
 import { colorAsignatura, hexARgb, hexAArgb, ColorAsignatura } from '../../../core/utils/colores-asignatura';
+import { nombreCurso } from '../../../core/utils/curso';
 
 interface ClaseVista {
   dia: string;
@@ -112,7 +113,7 @@ export class VerHorarioComponent implements OnInit {
       if (!porCurso.has(id)) {
         porCurso.set(id, {
           id,
-          nombre: `${curso.grado || ''} "${curso.paralelo || ''}"`.trim(),
+          nombre: nombreCurso(curso), // ✅ A3.3 (RN-02)
           nivel: curso.nivel || '',
           grado: curso.grado || '',
           aula: '',

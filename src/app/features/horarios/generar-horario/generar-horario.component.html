@@ -48,7 +48,7 @@
           <option [ngValue]="null">-- Seleccione un curso --</option>
           @for (curso of cursos; track curso.id) {
             <option [ngValue]="curso.id">
-              {{ curso.grado }} "{{ curso.paralelo }}" - {{ curso.tipo_educacion }}
+              {{ nombreCurso(curso) }} - {{ curso.tipo_educacion }}
             </option>
           }
         </select>
@@ -59,7 +59,7 @@
         }
       </div>
 
-      <!-- ✅ HU-14: escenario -->
+      <!--  escenario -->
       <div class="form-group">
         <label>Escenario</label>
         <select [(ngModel)]="tipoEscenario" (ngModelChange)="tipoEscenario = $event; onEscenarioChange()"
@@ -76,7 +76,7 @@
       </div>
     </div>
 
-    <!-- ✅ HU-14: materia que se quita y materia de reemplazo -->
+    <!--  materia que se quita y materia de reemplazo -->
     @if (tipoEscenario === 'SIN_MATERIA') {
       <div class="escenario-box">
         @if (!cursoId) {
@@ -155,7 +155,7 @@
         Resultado del Algoritmo
       </h3>
 
-      <!-- ✅ HU-14: escenario del resultado -->
+      <!--  escenario del resultado -->
       @if (resultado.escenario?.reemplazo) {
         <div class="escenario-resultado">
           <i class="ti ti-arrows-exchange"></i>
@@ -200,7 +200,7 @@
         </div>
       </div>
 
-      <!-- ✅ RB-03: AVISO DE CRUCE ENTRE SECCIONES -->
+      <!--  AVISO DE CRUCE ENTRE SECCIONES -->
       @if (avisos.length > 0) {
         <div class="aviso-rb03" role="alert">
           <div class="aviso-rb03-icono">⚠️</div>
@@ -379,7 +379,7 @@
                 <td class="col-id">{{ h.id }}</td>
                 <td>{{ h.nombre }}</td>
                 <td>{{ h.periodo?.nombre || ('Periodo ' + h.periodo_id) }}</td>
-                <!-- ✅ HU-14: escenario y versión -->
+                <!-- escenario y versión -->
                 <td>
                   <span class="badge" [class.badge-escenario]="h.escenario && h.escenario !== 'General'" [class.badge-manual]="!h.escenario || h.escenario === 'General'">
                     {{ h.escenario || 'General' }}
@@ -393,7 +393,7 @@
                     <span class="badge badge-manual">Manual</span>
                   }
                 </td>
-                <!-- ✅ HU-13: estado de publicación -->
+                <!--  estado de publicación -->
                 <td>
                   @if (h.publicado) {
                     <span class="badge badge-publicado">Publicado</span>
@@ -428,7 +428,7 @@
     }
   </section>
 
-  <!-- ✅ Confirmación de eliminar -->
+  <!-- Confirmación de eliminar -->
   @if (eliminando) {
     <app-confirm-dialog
       titulo="¿Eliminar este horario?"

@@ -432,3 +432,6 @@ tbody tr:hover { background: var(--papel); }
 @media (max-width: 576px) {
   .modal-panel .card-body { padding: 18px; }
 }
+/* ✅ A3.3: aviso de aula ya asignada */
+.alert-warning { background: #FFF8E6; color: #7A5300; border: 1px solid #F3DCA0; }
+.aviso-acciones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }

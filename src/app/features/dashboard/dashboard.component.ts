@@ -10,6 +10,7 @@ import { CursoService } from '../../core/services/curso.service';
 import { AsignaturaService } from '../../core/services/asignatura.service';
 import { AulaService } from '../../core/services/aula.service';
 import { CargaHorariaService } from '../../core/services/carga-horaria.service'; // ✅ NUEVO
+import { nombreCurso } from '../../core/utils/curso';
 
 interface ResultadoBusqueda {
   tipo: string;
@@ -335,14 +336,14 @@ export class DashboardComponent implements OnInit {
       }));
 
     this.cursos
-      .filter(c => this.normalizar(`${c.nivel} ${c.grado} ${c.paralelo}`).includes(q))
+      .filter(c => this.normalizar(`${nombreCurso(c)} ${c.nivel} ${c.grado} ${c.paralelo}`).includes(q))
       .slice(0, 4)
       .forEach(c => r.push({
         tipo: 'Curso', icono: '🏫',
-        titulo: `${c.grado} "${c.paralelo}"`,
+        titulo: nombreCurso(c), // ✅ A3.3 (RN-02)
         detalle: c.nivel,
         ruta: '/cursos',
-        filtro: `${c.nivel} ${c.grado} "${c.paralelo}"`
+        filtro: nombreCurso(c)
       }));
 
     this.asignaturas

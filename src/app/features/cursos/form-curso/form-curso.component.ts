@@ -5,6 +5,7 @@ import { CursoService } from '../../../core/services/curso.service';
 import { AulaService } from '../../../core/services/aula.service';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { GRADOS, PARALELOS, nivelDe, seccionDe, nombreCurso } from '../../../core/utils/curso';
 
 @Component({
   selector: 'app-form-curso',
@@ -26,9 +27,15 @@ export class FormCursoComponent implements OnInit {
   errorMessage: string = '';
   successMessage: string = '';
 
-  niveles = ['Educación Inicial', 'Educación General Básica', 'Bachillerato General Unificado'];
-  grados = ['Inicial', '1ro', '2do', '3ro', '4to', '5to', '6to', '7mo', '8vo', '9no', '10mo', '1ro BGU', '2do BGU', '3ro BGU'];
-  paralelos = ['A', 'B', 'C', 'D'];
+  //  A3.3 (RN-02): el nivel y la sección se deducen del grado; el nombre se forma solo
+  grados = GRADOS;
+  paralelos = PARALELOS;
+  nivelDe = nivelDe;
+  seccionDe = seccionDe;
+  nombreCurso = nombreCurso;
+
+  //  A3.3 (HU-07, criterio 2): aviso cuando el aula ya está asignada a otro curso
+  avisoAula: string = '';
 
   aulas: any[] = [];
 
@@ -66,6 +73,7 @@ export class FormCursoComponent implements OnInit {
     this.cursoService.getById(id).subscribe({
       next: (response) => {
         this.curso = response.data;
+        this.nombreOriginal = nombreCurso(response.data);
 
         // Forzar que el select muestre el aula correcta
         if (this.curso.aula_id) {
@@ -83,22 +91,30 @@ export class FormCursoComponent implements OnInit {
     });
   }
 
-  onSubmit(): void {
-    if (!this.curso.nivel || !this.curso.grado || !this.curso.paralelo) {
-      this.errorMessage = 'Todos los campos son obligatorios';
+  // Texto de cada aula en la lista: indica si ya la usa otro curso
+  etiquetaAula(aula: any): string {
+    const otros = (aula.cursos || []).filter((c: string) => c !== this.nombreOriginal);
+    return otros.length ? `${aula.nombre} (asignada a ${otros.join(', ')})` : aula.nombre;
+  }
+
+  private nombreOriginal = '';
+
+  onSubmit(confirmarAula: boolean = false): void {
+    if (!this.curso.grado || !this.curso.paralelo) {
+      this.errorMessage = 'El grado y el paralelo son obligatorios';
       return;
     }
 
     this.loading = true;
     this.errorMessage = '';
     this.successMessage = '';
+    this.avisoAula = '';
 
     const data = {
-      nivel: this.curso.nivel,
       grado: this.curso.grado,
       paralelo: this.curso.paralelo,
-      tipo_educacion: this.curso.tipo_educacion,
-      aula_id: this.curso.aula_id ? Number(this.curso.aula_id) : null
+      aula_id: this.curso.aula_id ? Number(this.curso.aula_id) : null,
+      confirmarAula
     };
 
     if (this.isEdit) {
@@ -106,7 +122,7 @@ export class FormCursoComponent implements OnInit {
       this.cursoService.update(this.curso.id, data).subscribe({
         next: () => {
           this.loading = false;
-          // ✅ Cierra el modal y manda el aviso a la lista
+          //  Cierra el modal y manda el aviso a la lista
           this.router.navigate(['/cursos'], {
             state: {
               successTitle: 'Curso actualizado',
@@ -114,18 +130,14 @@ export class FormCursoComponent implements OnInit {
             }
           });
         },
-        error: (error) => {
-          this.loading = false;
-          this.errorMessage = error.error?.message || 'Error al actualizar curso';
-          this.cdr.detectChanges();
-        }
+        error: (error) => this.mostrarError(error, 'Error al actualizar curso')
       });
     } else {
       // ===== CREAR =====
       this.cursoService.create(data).subscribe({
         next: () => {
           this.loading = false;
-          // ✅ Cierra el modal y manda el aviso a la lista
+          // Cierra el modal y manda el aviso a la lista
           this.router.navigate(['/cursos'], {
             state: {
               successTitle: 'Curso creado',
@@ -133,13 +145,20 @@ export class FormCursoComponent implements OnInit {
             }
           });
         },
-        error: (error) => {
-          this.loading = false;
-          this.errorMessage = error.error?.message || 'Error al crear curso';
-          this.cdr.detectChanges();
-        }
+        error: (error) => this.mostrarError(error, 'Error al crear curso')
       });
     }
+  }
+
+  // 409 = el aula ya está asignada: se muestra el aviso con el botón para confirmar
+  private mostrarError(error: any, mensaje: string): void {
+    this.loading = false;
+    if (error.status === 409 && error.error?.requiereConfirmacion) {
+      this.avisoAula = error.error.message;
+    } else {
+      this.errorMessage = error.error?.message || mensaje;
+    }
+    this.cdr.detectChanges();
   }
 
   cancelar(): void {

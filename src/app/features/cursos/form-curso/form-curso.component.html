@@ -13,22 +13,21 @@
         @if (errorMessage) {
           <div class="alert alert-danger">⚠️ {{ errorMessage }}</div>
         }
+        <!-- ✅ A3.3 (HU-07): el aula ya está asignada a otro curso -->
+        @if (avisoAula) {
+          <div class="alert alert-warning">
+            ⚠️ {{ avisoAula }}
+            <div class="aviso-acciones">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="avisoAula = ''">Elegir otra aula</button>
+              <button type="button" class="btn btn-primary btn-sm" (click)="onSubmit(true)">Asignar de todos modos</button>
+            </div>
+          </div>
+        }
         @if (successMessage) {
           <div class="alert alert-success">{{ successMessage }}</div>
         }
 
         <form (ngSubmit)="onSubmit()">
-
-          <!-- Nivel -->
-          <div class="form-group">
-            <label class="form-label">Nivel <span class="required">*</span></label>
-            <select class="form-control" [(ngModel)]="curso.nivel" name="nivel" required>
-              <option value="">Seleccione un nivel</option>
-              @for (nivel of niveles; track nivel) {
-                <option [value]="nivel">{{ nivel }}</option>
-              }
-            </select>
-          </div>
 
           <!-- Grado -->
           <div class="form-group">
@@ -39,6 +38,9 @@
                 <option [value]="grado">{{ grado }}</option>
               }
             </select>
+            @if (curso.grado) {
+              <small class="text-muted">{{ nivelDe(curso.grado) }} · {{ seccionDe(curso.grado) }}</small>
+            }
           </div>
 
           <!-- Paralelo -->
@@ -59,19 +61,18 @@
   <select class="form-control" [(ngModel)]="curso.aula_id" name="aula_id">
     <option [ngValue]="null">-- Sin aula asignada --</option>
     @for (aula of aulas; track aula.id) {
-      <option [ngValue]="aula.id">{{ aula.nombre }}</option>
+      <option [ngValue]="aula.id">{{ etiquetaAula(aula) }}</option>
     }
   </select>
-  <small class="text-muted">El algoritmo usará esta aula para el horario.</small>
+  <small class="text-muted">Se muestra en el horario y en sus reportes; no es restricción al generar.</small>
 </div>
 
           <!-- PREVIEW -->
-          @if (curso.nivel && curso.grado && curso.paralelo) {
+          <!-- ✅ A3.3 (HU-05, criterio 1): nombre formado automáticamente -->
+          @if (curso.grado && curso.paralelo) {
             <div class="preview">
-              <p>📋 <strong>Vista previa:</strong></p>
-              <span class="badge-preview">
-                {{ curso.nivel }} - {{ curso.grado }} "{{ curso.paralelo }}"
-              </span>
+              <p>📋 <strong>Nombre del curso:</strong></p>
+              <span class="badge-preview">{{ nombreCurso(curso) }}</span>
             </div>
           }
 

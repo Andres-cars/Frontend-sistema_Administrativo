@@ -11,6 +11,7 @@ import { PeriodoService } from '../../../core/services/periodo.service';
 import { CargaHorariaService } from '../../../core/services/carga-horaria.service'; 
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { colorAsignatura, ColorAsignatura } from '../../../core/utils/colores-asignatura'; 
+import { nombreCurso } from '../../../core/utils/curso';
 
 @Component({
   selector: 'app-generar-horario',
@@ -20,6 +21,7 @@ import { colorAsignatura, ColorAsignatura } from '../../../core/utils/colores-as
   styleUrls: ['./generar-horario.component.css']
 })
 export class GenerarHorarioComponent implements OnInit {
+  nombreCurso = nombreCurso; // ✅ A3.3 (RN-02): nombre único del curso
   // Parámetros
   periodoId: number = 1;
   periodos: any[] = []; 
@@ -146,7 +148,7 @@ export class GenerarHorarioComponent implements OnInit {
     if (this.cursoId) {
       const curso = this.cursos.find(c => c.id === Number(this.cursoId));
       if (curso) {
-        this.nombreHorario = `Horario ${curso.grado} "${curso.paralelo}"`;
+        this.nombreHorario = `Horario ${nombreCurso(curso)}`; // ✅ A3.3 (RN-02)
       }
     } else {
       this.nombreHorario = '';
@@ -542,7 +544,7 @@ export class GenerarHorarioComponent implements OnInit {
 
   getFitnessClass(): string {
     if (!this.resultado) return '';
-    const f = this.aptitud; // ✅ HU-12: valor actualizado tras cada ajuste
+    const f = this.aptitud; 
     if (f >= 95) return 'fitness-excelente';
     if (f >= 80) return 'fitness-bueno';
     if (f >= 60) return 'fitness-regular';
@@ -550,7 +552,7 @@ export class GenerarHorarioComponent implements OnInit {
   }
 
   // =====================================================
-  // ✅ RB-03: AVISOS DE CRUCE ENTRE ESCUELA Y COLEGIO
+  // AVISOS DE CRUCE ENTRE ESCUELA Y COLEGIO
   // =====================================================
   get avisos(): any[] {
     return this.resultado?.avisos || [];

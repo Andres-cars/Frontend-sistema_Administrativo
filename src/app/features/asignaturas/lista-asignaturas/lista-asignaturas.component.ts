@@ -6,13 +6,14 @@ import { CommonModule } from '@angular/common';
 
 import { AsignaturaService } from '../../../core/services/asignatura.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-lista-asignaturas',
   templateUrl: './lista-asignaturas.component.html',
   styleUrls: ['./lista-asignaturas.component.css'],
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterOutlet]
+  imports: [FormsModule, CommonModule, RouterOutlet, ConfirmDialogComponent]
 })
 export class ListaAsignaturasComponent implements OnInit, OnDestroy {
 
@@ -31,6 +32,9 @@ export class ListaAsignaturasComponent implements OnInit, OnDestroy {
   // ✅ Filtro por estado y botón en proceso
   filtroEstado: 'todas' | 'activas' | 'inactivas' = 'todas';
   cambiandoId: number | null = null;
+
+  // ✅ A3.3 (HU-06, criterio 2): confirmación con las horas que quedan sin asignar
+  desactivando: { asignatura: any; mensaje: string } | null = null;
 
   constructor(
     private asignaturaService: AsignaturaService,
@@ -117,10 +121,38 @@ export class ListaAsignaturasComponent implements OnInit, OnDestroy {
   }
 
   // ===== ✅ ACTIVAR / DESACTIVAR =====
+  // ✅ A3.3: antes de desactivar se consulta cuántas horas quedarían sin asignar y se pide confirmación
   cambiarEstado(asignatura: any): void {
     if (this.cambiandoId) return;
+    if (!asignatura.estado) {
+      this.aplicarEstado(asignatura, true);
+      return;
+    }
 
-    const nuevoEstado = !asignatura.estado;
+    this.cambiandoId = asignatura.id;
+    this.errorMessage = '';
+    this.asignaturaService.impacto(asignatura.id).subscribe({
+      next: (res) => {
+        this.cambiandoId = null;
+        this.desactivando = { asignatura, mensaje: res?.data?.mensaje || '' };
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        this.cambiandoId = null;
+        this.errorMessage = error.error?.message || 'No se pudo consultar las cargas de la asignatura';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  confirmarDesactivar(): void {
+    if (!this.desactivando) return;
+    const asignatura = this.desactivando.asignatura;
+    this.desactivando = null;
+    this.aplicarEstado(asignatura, false);
+  }
+
+  private aplicarEstado(asignatura: any, nuevoEstado: boolean): void {
     this.cambiandoId = asignatura.id;
     this.errorMessage = '';
 

@@ -11,9 +11,9 @@ export class CursoService {
 
   constructor(private http: HttpClient) {}
 
-  // 📋 Listar cursos
-  getAll(): Observable<any> {
-    return this.http.get(this.apiUrl);
+  // 📋 Listar cursos 
+  getAll(todos: boolean = false): Observable<any> {
+    return this.http.get(this.apiUrl, { params: todos ? { todos: 'true' } : {} });
   }
 
   // 🔍 Obtener curso por ID
@@ -31,13 +31,18 @@ export class CursoService {
     return this.http.put(`${this.apiUrl}/${id}`, data);
   }
 
-  // 🗑️ Eliminar curso
+  // 🗑️ Desactivar curso (no se elimina: HU-05)
   delete(id: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/${id}`);
   }
 
+  // ♻️ Reactivar o desactivar 
+  cambiarEstado(id: number, estado: boolean): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/${id}/estado`, { estado });
+  }
+
   // 🔍 Buscar cursos
   search(termino: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/search?termino=${termino}`);
+    return this.http.get(`${this.apiUrl}/search`, { params: { termino } });
   }
 }

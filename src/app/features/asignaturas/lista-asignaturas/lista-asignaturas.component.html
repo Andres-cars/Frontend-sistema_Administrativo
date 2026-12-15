@@ -130,6 +130,18 @@
     </div>
   }
 
+  <!-- ✅ A3.3 (HU-06, criterio 2): advierte cuántas horas quedan sin asignar -->
+  @if (desactivando) {
+    <app-confirm-dialog
+      titulo="¿Desactivar esta asignatura?"
+      [nombre]="desactivando.asignatura.nombre"
+      [mensaje]="desactivando.mensaje"
+      textoConfirmar="Sí, desactivar"
+      (confirmar)="confirmarDesactivar()"
+      (cancelar)="desactivando = null">
+    </app-confirm-dialog>
+  }
+
   <!-- MODAL: aquí se dibuja el formulario encima de la lista -->
   <router-outlet (deactivate)="alCerrarFormulario()"></router-outlet>
 </div>

@@ -30,7 +30,12 @@ export class AsignaturaService {
     return this.http.put(`${this.apiUrl}/${id}`, data);
   }
 
-  // ✅ NUEVO: activar / desactivar (no borra nada)
+  // (HU-06): horas que quedarían sin asignar al desactivarla
+  impacto(id: number): Observable<any> {
+    return this.http.get(`${this.apiUrl}/${id}/impacto`);
+  }
+
+  // activar / desactivar (no borra nada)
   cambiarEstado(id: number, estado: boolean): Observable<any> {
     return this.http.patch(`${this.apiUrl}/${id}/estado`, { estado });
   }

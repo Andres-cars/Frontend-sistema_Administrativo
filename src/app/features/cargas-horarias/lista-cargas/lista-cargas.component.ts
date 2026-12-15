@@ -7,6 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { CargaHorariaService } from '../../../core/services/carga-horaria.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component'; // ✅ NUEVO
+import { nombreCurso } from '../../../core/utils/curso';
 
 @Component({
   selector: 'app-lista-cargas',
@@ -16,6 +17,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
   imports: [CommonModule, FormsModule, RouterOutlet, ConfirmDialogComponent] // ✅ NUEVO
 })
 export class ListaCargasComponent implements OnInit, OnDestroy {
+  nombreCurso = nombreCurso; // ✅ A3.3 (RN-02): nombre único del curso
 
   cargas: any[] = [];
   loading: boolean = false;
@@ -117,7 +119,7 @@ export class ListaCargasComponent implements OnInit, OnDestroy {
   // 1. Al presionar 🗑️: abre el diálogo
   pedirEliminar(carga: any): void {
     const docente = `${carga.docente?.nombres || ''} ${carga.docente?.apellidos || ''}`.trim();
-    const curso = `${carga.curso?.grado || ''} ${carga.curso?.paralelo || ''}`.trim();
+    const curso = nombreCurso(carga.curso);
 
     this.eliminando = {
       id: carga.id,
@@ -163,7 +165,7 @@ export class ListaCargasComponent implements OnInit, OnDestroy {
     return this.cargas.filter(c => {
       const docente = `${c.docente?.nombres || ''} ${c.docente?.apellidos || ''}`.toLowerCase();
       const asignatura = (c.asignatura?.nombre || '').toLowerCase();
-      const curso = `${c.curso?.nivel || ''} ${c.curso?.grado || ''} ${c.curso?.paralelo || ''}`.toLowerCase();
+      const curso = `${nombreCurso(c.curso)} ${c.curso?.nivel || ''}`.toLowerCase();
       return docente.includes(q) || asignatura.includes(q) || curso.includes(q);
     });
   }
