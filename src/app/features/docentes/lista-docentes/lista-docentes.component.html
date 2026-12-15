@@ -27,6 +27,24 @@
     }
   </div>
 
+  <!-- ✅ A3.2: activos / desactivados -->
+  <div class="chips">
+    <button type="button" class="chip" [class.activo]="filtroEstado === 'activos'" (click)="filtroEstado = 'activos'">
+      Activos <span>{{ totalActivos }}</span>
+    </button>
+    <button type="button" class="chip" [class.activo]="filtroEstado === 'inactivos'" (click)="filtroEstado = 'inactivos'">
+      Inactivos <span>{{ totalInactivos }}</span>
+    </button>
+  </div>
+
+  <!-- ✅ A3.2: aviso de cargas horarias del docente desactivado -->
+  @if (aviso) {
+    <div class="alert alert-warning">
+      ⚠️ {{ aviso }}
+      <button type="button" class="aviso-cerrar" (click)="aviso = ''" title="Cerrar">×</button>
+    </div>
+  }
+
   <!-- Toast flotante de éxito -->
   @if (successMessage) {
     <div class="toast-flotante" role="status">
@@ -71,11 +89,17 @@
         <tbody>
           @for (docente of docentesFiltrados(); track docente.id) {
             <!-- ✅ NUEVO: la fila se pinta si se está por eliminar -->
-            <tr [class.fila-eliminando]="eliminando?.id === docente.id">
+            <tr [class.fila-eliminando]="eliminando?.id === docente.id" [class.fila-inactiva]="!docente.estado">
               <td>{{ docente.id }}</td>
               <td>{{ docente.nombres }}</td>
               <td>{{ docente.apellidos }}</td>
-              <td>{{ docente.identificacion || '-' }}</td>
+              <td>
+                @if (docente.identificacion) {
+                  {{ docente.identificacion }}
+                } @else {
+                  <span class="badge bg-warning">Sin identificación</span>
+                }
+              </td>
               <td>{{ docente.especialidad || '-' }}</td>
               <td>
                 @if (docente.usuario) {
@@ -89,11 +113,15 @@
               </td>
               @if (isAdmin) {
                 <td>
-                                    <button (click)="verHorario(docente.id)" class="btn btn-warning me-1" title="Ver horario">📅</button>
-                  <button (click)="irAEditar(docente.id)" class="btn btn-warning me-1" title="Editar">✏️</button>
-                  <button (click)="abrirCredenciales(docente)" class="btn btn-warning me-1"
-                          [title]="docente.usuario ? 'Restablecer contraseña' : 'Crear acceso'">🔑</button>
-                  <button (click)="pedirEliminar(docente)" class="btn btn-danger" title="Eliminar">🗑️</button>
+                  @if (docente.estado) {
+                    <button (click)="verHorario(docente.id)" class="btn btn-warning me-1" title="Ver horario">📅</button>
+                    <button (click)="irAEditar(docente.id)" class="btn btn-warning me-1" title="Editar">✏️</button>
+                    <button (click)="abrirCredenciales(docente)" class="btn btn-warning me-1"
+                            [title]="docente.usuario ? 'Restablecer contraseña' : 'Crear acceso'">🔑</button>
+                    <button (click)="pedirEliminar(docente)" class="btn btn-danger" title="Desactivar">🗑️</button>
+                  } @else {
+                    <button (click)="pedirReactivar(docente)" class="btn btn-warning" title="Reactivar">♻️ Reactivar</button>
+                  }
                 </td>
               }
             </tr>
@@ -109,6 +137,8 @@
       <p class="text-muted">
         @if (filtroBusqueda) {
           🔍 No se encontraron docentes para "{{ filtroBusqueda }}"
+        } @else if (filtroEstado === 'inactivos') {
+          ✅ No hay docentes desactivados
         } @else {
           📭 No hay docentes registrados
         }
@@ -116,14 +146,29 @@
     </div>
   }
 
-  <!-- ✅ NUEVO: diálogo de confirmación para eliminar -->
+  <!-- ✅ A3.2: el docente no se elimina, se desactiva (HU-03) -->
   @if (eliminando) {
     <app-confirm-dialog
-      titulo="¿Eliminar este docente?"
+      titulo="¿Desactivar este docente?"
       [nombre]="eliminando.nombre"
+      mensaje="El docente y su usuario dejan de tener acceso. Podrás reactivarlo desde «Inactivos»."
+      textoConfirmar="Sí, desactivar"
       [cargando]="eliminandoCargando"
       (confirmar)="confirmarEliminar()"
       (cancelar)="cancelarEliminar()">
+    </app-confirm-dialog>
+  }
+
+  <!-- ✅ A3.2: reactivar -->
+  @if (reactivando) {
+    <app-confirm-dialog
+      titulo="¿Reactivar este docente?"
+      [nombre]="reactivando.nombre"
+      mensaje="El docente vuelve a la lista y, si tenía usuario, recupera su acceso."
+      textoConfirmar="Sí, reactivar"
+      [cargando]="reactivandoCargando"
+      (confirmar)="confirmarReactivar()"
+      (cancelar)="cancelarReactivar()">
     </app-confirm-dialog>
   }
   <!-- ✅ Restablecer contraseña / crear acceso -->

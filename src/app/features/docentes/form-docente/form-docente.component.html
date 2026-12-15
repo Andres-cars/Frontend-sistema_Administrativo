@@ -46,12 +46,21 @@
               required placeholder="Ej: Gómez Pérez">
           </div>
 
-          <!-- Identificación -->
+          <!-- Identificación (✅ A3.2: obligatoria, cédula o pasaporte, única) -->
           <div class="mb-3">
-            <label class="form-label">Identificación</label>
-            <input type="text" class="form-control"
+            <label class="form-label">Identificación {{ identificacionObligatoria ? '*' : '' }}</label>
+            <input type="text" class="form-control" maxlength="20"
+              [class.is-invalid]="errorIdent"
               [(ngModel)]="docente.identificacion" name="identificacion"
-              placeholder="Ej: 1234567890">
+              (blur)="validarIdentificacion()"
+              placeholder="Cédula (10 dígitos) o pasaporte">
+            @if (errorIdent) {
+              <small class="invalid-feedback">{{ errorIdent }}</small>
+            } @else if (!identificacionObligatoria) {
+              <small class="text-muted">Este docente se registró sin identificación: agrégala cuando la tengas.</small>
+            } @else {
+              <small class="text-muted">No puede repetirse con la de otro docente, aunque esté desactivado.</small>
+            }
           </div>
 
           <!-- Especialidad -->

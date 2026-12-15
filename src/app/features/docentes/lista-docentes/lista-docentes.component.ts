@@ -31,6 +31,11 @@ export class ListaDocentesComponent implements OnInit, OnDestroy {
 
   isAdmin: boolean = false;
   filtroBusqueda: string = '';
+  // ✅ A3.2: ver activos o desactivados (para reactivarlos)
+  filtroEstado: 'activos' | 'inactivos' = 'activos';
+  aviso: string = '';
+  reactivando: { id: number; nombre: string } | null = null;
+  reactivandoCargando = false;
 
   // ✅ NUEVO: confirmación de eliminar
   eliminando: { id: number; nombre: string } | null = null;
@@ -101,7 +106,7 @@ export class ListaDocentesComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.errorMessage = '';
 
-    this.docenteService.getAll().subscribe({
+    this.docenteService.getAll(true).subscribe({
       next: (response) => {
         this.docentes = (response.data || []).sort((a: any, b: any) => a.id - b.id);
         this.loading = false;
@@ -139,29 +144,70 @@ export class ListaDocentesComponent implements OnInit, OnDestroy {
     this.eliminando = null;
   }
 
-  // 3. Al presionar "Sí, eliminar": elimina de verdad
+  // 3. Al presionar "Sí, desactivar": el docente no se borra (HU-03), se desactiva
   confirmarEliminar(): void {
     if (!this.eliminando) return;
     this.eliminandoCargando = true;
+    this.aviso = '';
 
     this.docenteService.delete(this.eliminando.id).subscribe({
-      next: () => {
+      next: (res) => {
         this.eliminandoCargando = false;
         this.eliminando = null;
-        this.mostrarToast('Docente eliminado', 'El registro se eliminó correctamente.');
+        this.mostrarToast('Docente desactivado', 'Puedes reactivarlo desde «Inactivos».');
+        // ✅ A3.2: si tenía cargas horarias activas, se avisa para reasignarlas
+        this.aviso = res?.advertencia || '';
         this.cargarDocentes();
       },
       error: (error) => {
         this.eliminandoCargando = false;
         this.eliminando = null;
-        this.errorMessage = error.error?.message || 'Error al eliminar docente';
+        this.errorMessage = error.error?.message || 'Error al desactivar docente';
         console.error('❌ Error:', error);
         this.cdr.detectChanges();
       }
     });
   }
 
-    // ===== ✅ NUEVO: CONTRASEÑA DEL DOCENTE =====
+  // ===== ✅ A3.2: REACTIVAR =====
+  pedirReactivar(docente: any): void {
+    this.reactivando = { id: docente.id, nombre: `${docente.nombres} ${docente.apellidos}` };
+  }
+
+  cancelarReactivar(): void {
+    this.reactivando = null;
+  }
+
+  confirmarReactivar(): void {
+    if (!this.reactivando) return;
+    this.reactivandoCargando = true;
+
+    this.docenteService.reactivar(this.reactivando.id).subscribe({
+      next: () => {
+        this.reactivandoCargando = false;
+        this.reactivando = null;
+        this.filtroEstado = 'activos';
+        this.mostrarToast('Docente reactivado', 'El docente y su usuario vuelven a estar activos.');
+        this.cargarDocentes();
+      },
+      error: (error) => {
+        this.reactivandoCargando = false;
+        this.reactivando = null;
+        this.errorMessage = error.error?.message || 'Error al reactivar docente';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  get totalActivos(): number {
+    return this.docentes.filter(d => d.estado).length;
+  }
+
+  get totalInactivos(): number {
+    return this.docentes.filter(d => !d.estado).length;
+  }
+
+  // ===== CONTRASEÑA DEL DOCENTE =====
   abrirCredenciales(docente: any): void {
     this.credenciales = {
       id: docente.id,
@@ -234,9 +280,10 @@ export class ListaDocentesComponent implements OnInit, OnDestroy {
   }
 
   docentesFiltrados(): any[] {
-    if (!this.filtroBusqueda) return this.docentes;
+    const porEstado = this.docentes.filter(d => (this.filtroEstado === 'activos') === !!d.estado);
+    if (!this.filtroBusqueda) return porEstado;
     const q = this.filtroBusqueda.toLowerCase().trim();
-    return this.docentes.filter(d =>
+    return porEstado.filter(d =>
       (d.nombres || '').toLowerCase().includes(q) ||
       (d.apellidos || '').toLowerCase().includes(q) ||
       (d.identificacion || '').toLowerCase().includes(q)

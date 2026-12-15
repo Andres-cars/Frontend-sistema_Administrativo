@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { DocenteService } from '../../../core/services/docente.service';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { errorIdentificacion, normalizarIdentificacion } from '../../../core/utils/identificacion';
 
 @Component({
   selector: 'app-form-docente',
@@ -22,6 +23,9 @@ export class FormDocenteComponent implements OnInit {
     password: ''
   };
   isEdit: boolean = false;
+  // ✅ A3.2: un docente registrado antes sin identificación puede editarse sin ella
+  identificacionOriginal: string = '';
+  errorIdent: string = '';
   loading: boolean = false;
   errorMessage: string = '';
   successMessage: string = '';
@@ -46,6 +50,7 @@ export class FormDocenteComponent implements OnInit {
     this.docenteService.getById(id).subscribe({
       next: (response) => {
         this.docente = response.data;
+        this.identificacionOriginal = response.data?.identificacion || '';
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -60,8 +65,14 @@ export class FormDocenteComponent implements OnInit {
 
   onSubmit(): void {
     // Validaciones básicas
-    if (!this.docente.nombres || !this.docente.apellidos) {
+    if (!this.docente.nombres?.trim() || !this.docente.apellidos?.trim()) {
       this.errorMessage = 'Nombres y apellidos son obligatorios';
+      return;
+    }
+
+    // ✅ A3.2 (HU-03, RN-01): identificación obligatoria (cédula o pasaporte)
+    if (!this.validarIdentificacion()) {
+      this.errorMessage = this.errorIdent;
       return;
     }
 
@@ -84,7 +95,7 @@ export class FormDocenteComponent implements OnInit {
     const data = {
       nombres: this.docente.nombres,
       apellidos: this.docente.apellidos,
-      identificacion: this.docente.identificacion,
+      identificacion: normalizarIdentificacion(this.docente.identificacion),
       especialidad: this.docente.especialidad,
       usuario: this.docente.usuario,
       password: this.docente.password
@@ -132,6 +143,21 @@ export class FormDocenteComponent implements OnInit {
         }
       });
     }
+  }
+
+  // ✅ A3.2: obligatoria al crear y para quien ya la tiene; se valida el formato si se escribe
+  get identificacionObligatoria(): boolean {
+    return !this.isEdit || !!this.identificacionOriginal;
+  }
+
+  validarIdentificacion(): boolean {
+    const valor = this.docente.identificacion;
+    if (!this.identificacionObligatoria && !normalizarIdentificacion(valor)) {
+      this.errorIdent = '';
+      return true;
+    }
+    this.errorIdent = errorIdentificacion(valor);
+    return !this.errorIdent;
   }
 
   cancelar(): void {

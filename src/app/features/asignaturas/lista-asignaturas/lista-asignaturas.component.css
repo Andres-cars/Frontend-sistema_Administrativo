@@ -171,20 +171,19 @@ td .btn:disabled { opacity: .6; cursor: wait; }
    ============================================ */
 .filtro-estado {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
   margin: 12px 0 14px;
 }
 
+/* ✅ Mismo estilo que Docentes, Periodos e Historial: la opción elegida en rojo vino */
 .filtro-estado .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 13px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #e5e2db;
   border-radius: 999px;
-  border: 1px solid var(--linea);
-  background: #fff;
-  color: var(--slate);
+  background: #ffffff;
+  color: #6b6d75;
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -193,22 +192,18 @@ td .btn:disabled { opacity: .6; cursor: wait; }
 }
 
 .filtro-estado .chip span {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #f1efea;
-  font-size: 11px;
-  text-align: center;
+  margin-left: 4px;
+  opacity: .75;
+}
+
+.filtro-estado .chip:hover {
+  border-color: #6b6d75;
 }
 
 .filtro-estado .chip.activo {
-  background: #1f2937;
-  border-color: #1f2937;
+  background: #a91b2e;
+  border-color: #a91b2e;
   color: #fff;
-}
-
-.filtro-estado .chip.activo span {
-  background: rgba(255, 255, 255, .18);
 }
 
 /* ============================================

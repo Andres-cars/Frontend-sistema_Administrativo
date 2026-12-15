@@ -1,0 +1,151 @@
+<!-- src/app/features/jornadas/jornadas.component.html -->
+<!-- ✅ A3.2 (HU-04): jornadas por sección -->
+<div class="pa">
+
+  <div class="cabecera">
+    <div>
+      <h2 class="titulo">🕒 Jornadas por sección</h2>
+      <p class="subtitulo">Períodos de clase y receso de cada sección. Al generar un horario, el sistema usa la jornada de la sección del curso.</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  @if (successMessage) {
+    <div class="toast-flotante" role="status">
+      <div class="toast-check">✓</div>
+      <div class="toast-texto">
+        <strong>{{ successTitle }}</strong>
+        <span>{{ successMessage }}</span>
+      </div>
+      <button type="button" class="toast-cerrar" (click)="cerrarToast()" title="Cerrar">×</button>
+    </div>
+  }
+
+  @if (errorMessage) {
+    <div class="alert alert-danger">⚠️ {{ errorMessage }}</div>
+  }
+
+  @if (loading && !datos) {
+    <section class="card"><div class="estado"><span class="spinner"></span> Cargando jornadas...</div></section>
+  }
+
+  @if (datos) {
+    <!-- Jornada general y días -->
+    <div class="franja">
+      @if (datos.jornadaGeneral) {
+        <span>🏫 Jornada de la institución: <strong>{{ datos.jornadaGeneral.nombre }}</strong>, {{ datos.jornadaGeneral.inicio }} a {{ datos.jornadaGeneral.fin }}</span>
+      }
+      <span class="dias">
+        📆 Días de clase:
+        @for (d of seleccion?.dias || []; track d) { <span class="dia">{{ nombreDia(d) }}</span> }
+      </span>
+    </div>
+
+    <!-- Tarjetas de las tres secciones -->
+    <div class="secciones">
+      @for (s of datos.secciones; track s.codigo) {
+        <button type="button" class="seccion" [class.activa]="seleccion?.codigo === s.codigo" (click)="elegir(s)">
+          <span class="seccion-etiqueta">{{ s.seccion }}</span>
+          <strong>{{ s.nombre }}</strong>
+          <small>{{ s.cursos }}</small>
+          <span class="seccion-datos">
+            {{ s.resumen.periodosPorDia }} períodos · {{ s.resumen.horasSemanales }} h/semana<br>
+            {{ s.resumen.inicio }}–{{ s.resumen.fin }} · Receso {{ s.resumen.recesos.join(', ') || '—' }}<br>
+            {{ s.cursosActivos }} curso(s) activo(s)
+          </span>
+        </button>
+      }
+    </div>
+
+    <!-- Editor de la sección elegida -->
+    @if (seleccion) {
+      <section class="card">
+        <div class="card-titulo">
+          <h3>{{ seleccion.nombre }} <small>({{ seleccion.cursos }})</small></h3>
+          <span class="resumen-edicion" [class.cambia]="cambiaHoras">
+            {{ periodosEditados }} períodos por día · {{ periodosEditados * diasSemana }} h semanales
+          </span>
+        </div>
+
+        <div class="tabla-wrap">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>N.º</th>
+                <th>Inicio</th>
+                <th>Fin</th>
+                <th>Duración</th>
+                <th>Tipo</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of bloques; track $index; let i = $index) {
+                <tr [class.fila-receso]="b.tipo !== 'CLASE'" [class.fila-error]="conError(b)">
+                  <td class="col-id">{{ i + 1 }}</td>
+                  <td><input type="time" class="form-control hora" [(ngModel)]="b.inicio" [name]="'inicio' + i"></td>
+                  <td><input type="time" class="form-control hora" [(ngModel)]="b.fin" [name]="'fin' + i"></td>
+                  <td>{{ duracion(b) }}</td>
+                  <td>
+                    <select class="form-control tipo" [(ngModel)]="b.tipo" [name]="'tipo' + i">
+                      @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.texto }}</option> }
+                    </select>
+                  </td>
+                  <td>
+                    <button type="button" class="btn-icono" (click)="quitar(b)" title="Quitar bloque">🗑️</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="agregar">
+          <button type="button" class="btn-secundario" (click)="agregar('CLASE')">➕ Agregar período</button>
+          <button type="button" class="btn-secundario" (click)="agregar('RECREO')">➕ Agregar receso</button>
+        </div>
+
+        <!-- Validación en vivo: los períodos no deben superponerse -->
+        @if (errores.length) {
+          <div class="alert alert-danger lista-errores">
+            @for (e of errores; track e) { <div>⚠️ {{ e }}</div> }
+          </div>
+        } @else if (hayCambios) {
+          <div class="alert alert-ok">✓ Los bloques son válidos. Se guardarán ordenados por hora.</div>
+        }
+
+        @if (cambiaHoras && !errores.length) {
+          <div class="alert alert-warning">
+            ⚠️ Cambia el número de períodos: las cargas horarias de cada curso de esta sección deberán sumar
+            {{ periodosEditados * diasSemana }} horas semanales (antes {{ seleccion.resumen.horasSemanales }}).
+          </div>
+        }
+
+        <div class="acciones-pie">
+          <button type="button" class="btn-secundario" (click)="deshacer()" [disabled]="!hayCambios || guardando">↩️ Deshacer cambios</button>
+          <button type="button" class="btn-primary" (click)="pedirGuardar()" [disabled]="!hayCambios || errores.length > 0 || guardando">
+            {{ guardando ? 'Guardando...' : '💾 Guardar jornada' }}
+          </button>
+        </div>
+      </section>
+
+      <p class="nota">
+        ℹ️ Los días de clase son de lunes a viernes para todas las secciones, por normativa de la institución.
+        Inicial usa la jornada de la escuela. Los horarios ya guardados conservan las horas con que se generaron.
+      </p>
+    }
+  }
+
+  <!-- Confirmación cuando el cambio afecta horarios o cargas -->
+  @if (confirmando && seleccion) {
+    <app-confirm-dialog
+      titulo="¿Guardar la nueva jornada?"
+      [nombre]="seleccion.nombre"
+      [mensaje]="mensajeConfirmacion"
+      textoConfirmar="Sí, guardar"
+      [cargando]="guardando"
+      (confirmar)="guardar()"
+      (cancelar)="confirmando = false">
+    </app-confirm-dialog>
+  }
+</div>

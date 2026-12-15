@@ -11,9 +11,9 @@ export class DocenteService {
 
   constructor(private http: HttpClient) {}
 
-  // 📋 Listar docentes
-  getAll(): Observable<any> {
-    return this.http.get(this.apiUrl);
+  // 📋 Listar docentes 
+  getAll(todos: boolean = false): Observable<any> {
+    return this.http.get(this.apiUrl, { params: todos ? { todos: 'true' } : {} });
   }
 
   // 🔍 Obtener docente por ID
@@ -31,17 +31,22 @@ export class DocenteService {
     return this.http.put(`${this.apiUrl}/${id}`, data);
   }
 
-  // 🗑️ Eliminar docente
+  // 🗑️ Desactivar docente (no se elimina: HU-03)
   delete(id: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/${id}`);
   }
 
-  // 🔍 Buscar docentes
-  search(termino: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/search?termino=${termino}`);
+  // ♻️ Reactivar un docente desactivado 
+  reactivar(id: number): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/${id}/reactivar`, {});
   }
 
-    // 🔑 Restablecer contraseña o crear acceso (solo admin)
+  // 🔍 Buscar docentes
+  search(termino: string): Observable<any> {
+    return this.http.get(`${this.apiUrl}/search`, { params: { termino } });
+  }
+
+  // 🔑 Restablecer contraseña o crear acceso (solo admin)
   resetPassword(id: number, data: { usuario?: string; password: string }): Observable<any> {
     return this.http.put(`${this.apiUrl}/${id}/password`, data);
   }

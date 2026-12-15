@@ -32,7 +32,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   usuario: any = null;
   sidebarAbierto = true;
   esMovil = false;
-    mostrarCambiarPassword = false; // ✅ NUEVO
+    mostrarCambiarPassword = false; //  NUEVO
 
   private navSub?: Subscription;
 
@@ -59,6 +59,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
       titulo: 'Planificación',
       soloAdmin: true,
       items: [
+        { label: 'Jornadas', icono: '🕒', ruta: '/jornadas' }, // (HU-04)
         { label: 'Cargas horarias', icono: '📅', ruta: '/cargas-horarias' },
         { label: 'Generar horarios', icono: '🧬', ruta: '/horarios' },
               { ruta: '/reportes', icono: '📊', label: 'Reportes' },
@@ -86,7 +87,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.usuario = this.authService.getUsuario();
     this.esMovil = window.innerWidth < 992;
-    // ✅ El docente no tiene menú lateral
+    //  El docente no tiene menú lateral
     this.sidebarAbierto = !this.esMovil && !this.esDocente;
 
     // En celular, cerrar el menú al navegar
@@ -119,7 +120,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
     return this.usuario?.rol === 'ADMINISTRADOR';
   }
 
-  // ✅ NUEVO
+  
   get esDocente(): boolean {
     return this.usuario?.rol === 'DOCENTE';
   }
