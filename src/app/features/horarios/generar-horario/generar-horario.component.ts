@@ -276,7 +276,7 @@ export class GenerarHorarioComponent implements OnInit {
       this.errorMessage = 'El servidor tardó demasiado en responder. Inténtalo de nuevo.';
     } else if (error?.status === 0) {
       this.errorMessage = 'No se pudo conectar con el servidor. Verifica que el backend esté encendido.';
-    } else if (/carga/i.test(msgBackend)) {
+    } else if (/no hay cargas horarias/i.test(msgBackend)) { // solo cuando de verdad no hay cargas; los demás mensajes del servidor se muestran tal cual
       this.faltanCargas = true;
       this.errorMessage =
         'Este curso no tiene cargas horarias registradas. ' +
