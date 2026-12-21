@@ -22,7 +22,7 @@ import { CommonModule } from '@angular/common';
 
         <p class="cd-texto">
           @if (nombre) {
-            Vas a eliminar <strong>"{{ nombre }}"</strong>.
+            Vas a {{ verbo }} <strong>"{{ nombre }}"</strong>.
           }
           {{ mensaje }}
         </p>
@@ -164,6 +164,12 @@ export class ConfirmDialogComponent {
   @Input() mensaje = 'Esta acción no se puede deshacer.';
   @Input() textoConfirmar = 'Sí, eliminar';
   @Input() cargando = false;
+
+  // La acción del texto sale del botón: «Sí, desactivar» → «Vas a desactivar…»
+  get verbo(): string {
+    const m = this.textoConfirmar.match(/^s[ií],\s*(.+)$/i);
+    return m ? m[1].toLowerCase() : 'eliminar';
+  }
 
   @Output() confirmar = new EventEmitter<void>();
   @Output() cancelar = new EventEmitter<void>();
